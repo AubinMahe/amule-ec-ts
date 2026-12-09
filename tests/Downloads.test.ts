@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection, hexHash } from "./testUtils.js";
 
@@ -102,73 +103,73 @@ function partFileTag(fields: {
 describe("DownloadFile.statusText", () => {
    it("reports 'Hashing' while hashing, regardless of stopped/sources", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ status: ec.ECPartFileStatus.PS_HASHING }));
-      expect(file.statusText).to.equal("Hashing");
+      assert.equal(file.statusText, "Hashing");
    });
 
    it("reports 'Downloading' when a source is actively transferring", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ status: ec.ECPartFileStatus.PS_READY, sourcesXfer: 1 }));
-      expect(file.statusText).to.equal("Downloading");
+      assert.equal(file.statusText, "Downloading");
    });
 
    it("reports 'Waiting' when connected but no source is transferring", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ status: ec.ECPartFileStatus.PS_READY, sourcesXfer: 0 }));
-      expect(file.statusText).to.equal("Waiting");
+      assert.equal(file.statusText, "Waiting");
    });
 
    it("reports 'Stopped' when stopped and not yet complete", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ status: ec.ECPartFileStatus.PS_READY, stopped: true }));
-      expect(file.statusText).to.equal("Stopped");
+      assert.equal(file.statusText, "Stopped");
    });
 
    it("does not let 'stopped' override an already-complete status", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ status: ec.ECPartFileStatus.PS_COMPLETE, stopped: true }));
-      expect(file.statusText).to.equal("Complete");
+      assert.equal(file.statusText, "Complete");
    });
 
    it("defaults to PS_READY/'Waiting' when the status field is absent (unconditional on the wire)", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({}));
-      expect(file.statusText).to.equal("Waiting");
+      assert.equal(file.statusText, "Waiting");
    });
 });
 
 describe("DownloadFile.priorityText", () => {
    it("reports a plain priority level", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ prio: ec.ECDownloadPriority.PR_HIGH }));
-      expect(file.priorityText).to.equal("High");
+      assert.equal(file.priorityText, "High");
    });
 
    it("reports the auto-priority form (wire value +10) distinctly from the plain one", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ prio: ec.ECDownloadPriority.PR_HIGH + 10 }));
-      expect(file.priorityText).to.equal("Auto [Hi]");
+      assert.equal(file.priorityText, "Auto [Hi]");
    });
 
    it("defaults to PR_LOW/'Low' when the prio field is absent (unconditional on the wire)", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({}));
-      expect(file.priorityText).to.equal("Low");
+      assert.equal(file.priorityText, "Low");
    });
 });
 
 describe("DownloadFile.isA4AFAuto", () => {
    it("reads true/false from EC_TAG_PARTFILE_A4AFAUTO", () => {
-      expect(ec.DownloadFile.fromTag(partFileTag({ isA4AFAuto: true })).isA4AFAuto).to.equal(true);
-      expect(ec.DownloadFile.fromTag(partFileTag({ isA4AFAuto: false })).isA4AFAuto).to.equal(false);
+      assert.equal(ec.DownloadFile.fromTag(partFileTag({ isA4AFAuto: true })).isA4AFAuto, true);
+      assert.equal(ec.DownloadFile.fromTag(partFileTag({ isA4AFAuto: false })).isA4AFAuto, false);
    });
 
    it("defaults to false when the tag is absent", () => {
-      expect(ec.DownloadFile.fromTag(partFileTag({})).isA4AFAuto).to.equal(false);
+      assert.equal(ec.DownloadFile.fromTag(partFileTag({})).isA4AFAuto, false);
    });
 });
 
 describe("DownloadFile.partMetName", () => {
    it("zero-pads partMetId to 3 digits and appends the .part.met suffix", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ partMetId: 12 }));
-      expect(file.partMetName).to.equal("012.part.met");
+      assert.equal(file.partMetName, "012.part.met");
    });
 
    it("is undefined when partMetId is absent", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({}));
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(file.partMetName).to.be.undefined;
+
+      assert.equal(file.partMetName, undefined);
    });
 });
 
@@ -181,17 +182,16 @@ describe("DownloadFile comments/kadCommentSearching", () => {
          }),
       );
 
-      expect(file.kadCommentSearching).to.equal(true);
-      expect(file.comments).to.have.lengthOf(1);
-      expect(file.comments?.[0]).to.deep.equal(new ec.FileComment("Alice", "one.avi", ec.FileRating.GOOD, "Nice"));
+      assert.equal(file.kadCommentSearching, true);
+      assert.equal(file.comments?.length, 1);
+      assert.deepEqual(file.comments?.[0], new ec.FileComment("Alice", "one.avi", ec.FileRating.GOOD, "Nice"));
    });
 
    it("comments is undefined and kadCommentSearching is false when absent", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({}));
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(file.comments).to.be.undefined;
-      expect(file.kadCommentSearching).to.equal(false);
+      assert.equal(file.comments, undefined);
+      assert.equal(file.kadCommentSearching, false);
    });
 });
 
@@ -304,20 +304,20 @@ describe("DownloadFile.sourceNames", () => {
          }),
       );
 
-      expect(file.sourceNames?.size).to.equal(2);
-      expect(file.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
-      expect(file.sourceNames?.get(2n)).to.deep.equal({ name: "movie.avi", count: 2n });
+      assert.equal(file.sourceNames?.size, 2);
+      assert.deepEqual(file.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
+      assert.deepEqual(file.sourceNames?.get(2n), { name: "movie.avi", count: 2n });
    });
 
    it("is undefined when the container is absent", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({}));
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(file.sourceNames).to.be.undefined;
+
+      assert.equal(file.sourceNames, undefined);
    });
 
    it("decodes a bare count update (no nested name child) as name: undefined", () => {
       const file = ec.DownloadFile.fromTag(partFileTag({ sourceNames: sourceNamesTag([{ id: 1, count: 9 }]) }));
-      expect(file.sourceNames?.get(1n)).to.deep.equal({ name: undefined, count: 9n });
+      assert.deepEqual(file.sourceNames?.get(1n), { name: undefined, count: 9n });
    });
 });
 
@@ -335,7 +335,7 @@ describe("DownloadTracker source names accumulation", () => {
 
       const file = tracker.apply(packet);
 
-      expect(file?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
+      assert.deepEqual(file?.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
    });
 
    it("updates the count without losing the name when a later push omits it", () => {
@@ -348,7 +348,7 @@ describe("DownloadTracker source names accumulation", () => {
       countOnly.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_PARTFILE, 1, [sourceNamesTag([{ id: 1, count: 3 }])]));
       const merged = tracker.apply(countOnly);
 
-      expect(merged?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 3n });
+      assert.deepEqual(merged?.sourceNames?.get(1n), { name: "Movie.mkv", count: 3n });
    });
 
    it("forgets an id once a later push reports its count as 0", () => {
@@ -361,7 +361,7 @@ describe("DownloadTracker source names accumulation", () => {
       removal.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_PARTFILE, 1, [sourceNamesTag([{ id: 1, count: 0 }])]));
       const merged = tracker.apply(removal);
 
-      expect(merged?.sourceNames?.has(1n)).to.equal(false);
+      assert.equal(merged?.sourceNames?.has(1n), false);
    });
 
    it("leaves the accumulated map untouched when a later push has no source-names container at all", () => {
@@ -376,7 +376,7 @@ describe("DownloadTracker source names accumulation", () => {
       );
       const merged = tracker.apply(unrelated);
 
-      expect(merged?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
+      assert.deepEqual(merged?.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
    });
 });
 
@@ -389,7 +389,7 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       first.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_PARTFILE, 1, [sourceNamesTag([{ id: 1, name: "Movie.mkv", count: 7 }])]));
       fake.queueReply(first);
       await downloads.fetch();
-      expect(downloads.files[0]?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
+      assert.deepEqual(downloads.files[0]?.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
 
       // The daemon has nothing new to report for this file on this connection - real behavior for a
       // repeated fetch(), or one issued after another service already polled it (see class doc).
@@ -398,7 +398,7 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       fake.queueReply(second);
       await downloads.fetch();
 
-      expect(downloads.files[0]?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
+      assert.deepEqual(downloads.files[0]?.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
    });
 
    it("does not leak one connection's accumulated names onto a different connection", async () => {
@@ -417,8 +417,7 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       fakeB.queueReply(replyB);
       await downloadsB.fetch();
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(downloadsB.files[0]?.sourceNames).to.be.undefined;
+      assert.equal(downloadsB.files[0]?.sourceNames, undefined);
    });
 
    it("SharedFiles.fetch()'s delta reaches Downloads.fetch() on the same connection", async () => {
@@ -434,7 +433,7 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       );
       fake.queueReply(sharedReply);
       await sharedFiles.fetch();
-      expect(sharedFiles.files).to.have.lengthOf(1);
+      assert.equal(sharedFiles.files.length, 1);
 
       // Downloads.fetch() right after: the daemon has nothing new for THIS request (SharedFiles
       // already consumed the one-time delta), yet the name still shows up.
@@ -443,7 +442,7 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       fake.queueReply(downloadReply);
       await downloads.fetch();
 
-      expect(downloads.files[0]?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
+      assert.deepEqual(downloads.files[0]?.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
    });
 
    it("Update.fetch()'s delta reaches Downloads.fetch() on the same connection", async () => {
@@ -466,7 +465,7 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       fake.queueReply(downloadReply);
       await downloads.fetch();
 
-      expect(downloads.files[0]?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
+      assert.deepEqual(downloads.files[0]?.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
    });
 
    it("DownloadTracker.seed() forgets a dropped file's names, so a later ecid reuse starts clean", async () => {
@@ -479,13 +478,13 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       fake.queueReply(first);
       await downloads.fetch();
       tracker.seed(downloads);
-      expect(tracker.files[0]?.sourceNames?.get(1n)).to.deep.equal({ name: "Movie.mkv", count: 7n });
+      assert.deepEqual(tracker.files[0]?.sourceNames?.get(1n), { name: "Movie.mkv", count: 7n });
 
       // The file completes/is cancelled: it's gone from the next fetch() entirely.
       fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_DLOAD_QUEUE));
       await downloads.fetch();
       tracker.seed(downloads);
-      expect(tracker.files).to.have.lengthOf(0);
+      assert.equal(tracker.files.length, 0);
 
       // The daemon later recycles ecid 1 for an unrelated new download, nothing new to report yet.
       const reused = new ec.ECPacket(ec.ECOpcode.EC_OP_DLOAD_QUEUE);
@@ -494,8 +493,7 @@ describe("source-names per-connection cache (PartFileSourceNames.ts)", () => {
       await downloads.fetch();
       tracker.seed(downloads);
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(tracker.files[0]?.sourceNames).to.be.undefined;
+      assert.equal(tracker.files[0]?.sourceNames, undefined);
    });
 });
 
@@ -515,9 +513,9 @@ describe("gap/req/part status per-connection cache (PartFileStatus.ts)", () => {
       fake.queueReply(reply);
       await downloads.fetch();
 
-      expect(downloads.files[0]?.gaps).to.deep.equal([{ start: 0n, end: 100n }]);
-      expect(downloads.files[0]?.requestedRanges).to.deep.equal([{ start: 500n, end: 600n }]);
-      expect(downloads.files[0]?.partAvailability).to.deep.equal([3, 7, 0, 255]);
+      assert.deepEqual(downloads.files[0]?.gaps, [{ start: 0n, end: 100n }]);
+      assert.deepEqual(downloads.files[0]?.requestedRanges, [{ start: 500n, end: 600n }]);
+      assert.deepEqual(downloads.files[0]?.partAvailability, [3, 7, 0, 255]);
    });
 
    it("Downloads.fetch() (resetsEncoder) replaces stale gaps rather than XOR-ing onto them", async () => {
@@ -532,7 +530,7 @@ describe("gap/req/part status per-connection cache (PartFileStatus.ts)", () => {
       );
       fake.queueReply(first);
       await downloads.fetch();
-      expect(downloads.files[0]?.gaps).to.deep.equal([{ start: 0n, end: 100n }]);
+      assert.deepEqual(downloads.files[0]?.gaps, [{ start: 0n, end: 100n }]);
 
       // The daemon resets its encoder before every EC_DETAIL_CMD encode (see class doc), so this
       // second response's bytes are the new absolute value, not a diff against the first response.
@@ -545,7 +543,7 @@ describe("gap/req/part status per-connection cache (PartFileStatus.ts)", () => {
       fake.queueReply(second);
       await downloads.fetch();
 
-      expect(downloads.files[0]?.gaps).to.deep.equal([{ start: 200n, end: 300n }]);
+      assert.deepEqual(downloads.files[0]?.gaps, [{ start: 200n, end: 300n }]);
    });
 
    it("accumulates a true incremental diff when resetsEncoder is false (the Update.fetch() path)", () => {
@@ -562,7 +560,7 @@ describe("gap/req/part status per-connection cache (PartFileStatus.ts)", () => {
          fake.connection,
          false,
       );
-      expect(first.gaps).to.deep.equal(initialGaps);
+      assert.deepEqual(first.gaps, initialGaps);
 
       // A later push reports only what changed - the first gap closed, the second grew - as a true
       // XOR diff against the previously-decoded absolute value.
@@ -579,7 +577,7 @@ describe("gap/req/part status per-connection cache (PartFileStatus.ts)", () => {
          false,
       );
 
-      expect(second.gaps).to.deep.equal(updatedGaps);
+      assert.deepEqual(second.gaps, updatedGaps);
    });
 
    it("DownloadTracker.seed() forgets a dropped file's gap state too, so a later ecid reuse via an incremental (non-reset) update starts clean", async () => {
@@ -596,7 +594,7 @@ describe("gap/req/part status per-connection cache (PartFileStatus.ts)", () => {
       fake.queueReply(first);
       await downloads.fetch();
       tracker.seed(downloads);
-      expect(tracker.files[0]?.gaps).to.deep.equal([{ start: 0n, end: 100n }]);
+      assert.deepEqual(tracker.files[0]?.gaps, [{ start: 0n, end: 100n }]);
 
       // The file completes/is cancelled: it's gone from the next fetch() entirely.
       fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_DLOAD_QUEUE));
@@ -615,7 +613,7 @@ describe("gap/req/part status per-connection cache (PartFileStatus.ts)", () => {
          false,
       );
 
-      expect(reused.gaps).to.deep.equal([{ start: 1n, end: 2n }]);
+      assert.deepEqual(reused.gaps, [{ start: 1n, end: 2n }]);
    });
 });
 
@@ -630,12 +628,12 @@ describe("Downloads.fetch", () => {
 
       await downloads.fetch();
 
-      expect(fake.sent).to.have.lengthOf(1);
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_DLOAD_QUEUE);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL)?.intValue).to.equal(BigInt(ec.ECDetailLevel.EC_DETAIL_CMD));
-      expect(downloads.files).to.have.lengthOf(2);
-      expect(downloads.files[0]?.name).to.equal("one.avi");
-      expect(downloads.files[1]?.name).to.equal("two.avi");
+      assert.equal(fake.sent.length, 1);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_DLOAD_QUEUE);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL)?.intValue, BigInt(ec.ECDetailLevel.EC_DETAIL_CMD));
+      assert.equal(downloads.files.length, 2);
+      assert.equal(downloads.files[0]?.name, "one.avi");
+      assert.equal(downloads.files[1]?.name, "two.avi");
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -656,9 +654,9 @@ describe("Downloads.fetch", () => {
 
       await downloads.fetch();
 
-      expect(downloads.files[0]?.path).to.equal("/home/user/Temp");
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(downloads.files[1]?.path).to.be.undefined;
+      assert.equal(downloads.files[0]?.path, "/home/user/Temp");
+
+      assert.equal(downloads.files[1]?.path, undefined);
    });
 });
 
@@ -670,10 +668,10 @@ describe("Downloads.cancel", () => {
 
       await downloads.cancel(hexHash("a"));
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_PARTFILE_DELETE);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_PARTFILE_DELETE);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-      expect(hashTag).to.be.instanceOf(ec.ECHash16Tag);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.ok(hashTag instanceof ec.ECHash16Tag);
+      assert.equal(Buffer.from(hashTag.value).toString("hex"), hexHash("a"));
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -703,11 +701,11 @@ describe("Downloads.rename", () => {
 
       await downloads.rename(hexHash("a"), "New Name.avi");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_RENAME_FILE);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_RENAME_FILE);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
       const nameTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE_NAME);
-      expect((nameTag as ec.ECStringTag).value).to.equal("New Name.avi");
+      assert.equal((nameTag as ec.ECStringTag).value, "New Name.avi");
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -743,10 +741,10 @@ describe("Downloads.pause/resume/stop/swapA4AF*", () => {
 
             await downloads[method](hexHash("a"));
 
-            expect(fake.sent[0]?.opcode).to.equal(opcode);
+            assert.equal(fake.sent[0]?.opcode, opcode);
             const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-            expect(hashTag).to.be.instanceOf(ec.ECHash16Tag);
-            expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+            assert.ok(hashTag instanceof ec.ECHash16Tag);
+            assert.equal(Buffer.from(hashTag.value).toString("hex"), hexHash("a"));
          });
 
          it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -770,11 +768,11 @@ describe("Downloads.prioritySet", () => {
 
       await downloads.prioritySet(hexHash("a"), ec.ECDownloadPriority.PR_HIGH);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_PARTFILE_PRIO_SET);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_PARTFILE_PRIO_SET);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
       const prioTag = hashTag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_PRIO);
-      expect(prioTag?.intValue).to.equal(BigInt(ec.ECDownloadPriority.PR_HIGH));
+      assert.equal(prioTag?.intValue, BigInt(ec.ECDownloadPriority.PR_HIGH));
    });
 
    it("sends PR_AUTO as-is (5), not the +10 read-side encoding", async () => {
@@ -786,7 +784,7 @@ describe("Downloads.prioritySet", () => {
 
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
       const prioTag = hashTag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_PRIO);
-      expect(prioTag?.intValue).to.equal(BigInt(ec.ECDownloadPriority.PR_AUTO));
+      assert.equal(prioTag?.intValue, BigInt(ec.ECDownloadPriority.PR_AUTO));
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -808,11 +806,11 @@ describe("Downloads.setCategory", () => {
 
       await downloads.setCategory(hexHash("a"), 2);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_PARTFILE_SET_CAT);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_PARTFILE_SET_CAT);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
       const catTag = hashTag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_CAT);
-      expect(catTag?.intValue).to.equal(2n);
+      assert.equal(catTag?.intValue, 2n);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -834,11 +832,11 @@ describe("Downloads.setA4AFAuto", () => {
 
       await downloads.setA4AFAuto(hexHash("a"), true);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_PARTFILE_SET_A4AF_AUTO);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_PARTFILE_SET_A4AF_AUTO);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
       const flagTag = hashTag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_A4AFAUTO);
-      expect(flagTag?.intValue).to.equal(1n);
+      assert.equal(flagTag?.intValue, 1n);
    });
 
    it("sends 0 for false", async () => {
@@ -849,7 +847,7 @@ describe("Downloads.setA4AFAuto", () => {
       await downloads.setA4AFAuto(hexHash("a"), false);
 
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-      expect(hashTag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_A4AFAUTO)?.intValue).to.equal(0n);
+      assert.equal(hashTag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_A4AFAUTO)?.intValue, 0n);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -879,9 +877,9 @@ describe("Downloads.addLink", () => {
 
       await downloads.addLink("ed2k://|file|foo.avi|123|" + hexHash("a") + "|/");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_ADD_LINK);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_ADD_LINK);
       const linkTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STRING);
-      expect((linkTag as ec.ECStringTag).value).to.equal("ed2k://|file|foo.avi|123|" + hexHash("a") + "|/");
+      assert.equal((linkTag as ec.ECStringTag).value, "ed2k://|file|foo.avi|123|" + hexHash("a") + "|/");
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -903,12 +901,15 @@ describe("Downloads.clearCompleted", () => {
 
       await downloads.clearCompleted([1n, 2n, 3n]);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CLEAR_COMPLETED);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CLEAR_COMPLETED);
       const ecidTags = fake.sent[0]?.tags.filter((tag) => {
          const name: ec.ECTagNames = tag.name;
          return name === ec.ECTagNames.EC_TAG_ECID;
       });
-      expect(ecidTags?.map((tag) => tag.intValue)).to.deep.equal([1n, 2n, 3n]);
+      assert.deepEqual(
+         ecidTags?.map((tag) => tag.intValue),
+         [1n, 2n, 3n],
+      );
    });
 
    it("sends no tags at all for an empty list", async () => {
@@ -918,7 +919,7 @@ describe("Downloads.clearCompleted", () => {
 
       await downloads.clearCompleted([]);
 
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -937,13 +938,13 @@ describe("Downloads.parseNotification", () => {
 
       const file = ec.Downloads.parseNotification(packet);
 
-      expect(file?.name).to.equal("one.avi");
+      assert.equal(file?.name, "one.avi");
    });
 
    it("returns undefined for any other opcode", () => {
       const packet = new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(ec.Downloads.parseNotification(packet)).to.be.undefined;
+
+      assert.equal(ec.Downloads.parseNotification(packet), undefined);
    });
 });
 
@@ -958,8 +959,8 @@ describe("DownloadTracker", () => {
 
       return downloads.fetch().then(() => {
          tracker.seed(downloads);
-         expect(tracker.files).to.have.lengthOf(1);
-         expect(tracker.files[0]?.name).to.equal("one.avi");
+         assert.equal(tracker.files.length, 1);
+         assert.equal(tracker.files[0]?.name, "one.avi");
       });
    });
 
@@ -975,9 +976,9 @@ describe("DownloadTracker", () => {
       );
       const merged = tracker.apply(update);
 
-      expect(merged?.name).to.equal("one.avi");
-      expect(merged?.sizeDone).to.equal(20n);
-      expect(tracker.files).to.have.lengthOf(1);
+      assert.equal(merged?.name, "one.avi");
+      assert.equal(merged?.sizeDone, 20n);
+      assert.equal(tracker.files.length, 1);
    });
 
    it("apply() removes the tracked file that matches a removal notification's hash", () => {
@@ -985,13 +986,13 @@ describe("DownloadTracker", () => {
       const initial = new ec.ECPacket(ec.ECOpcode.EC_OP_DLOAD_QUEUE);
       initial.add(downloadEntryTag({ ecid: 1, hash: hexHash("a"), name: "one.avi" }));
       tracker.apply(initial);
-      expect(tracker.files).to.have.lengthOf(1);
+      assert.equal(tracker.files.length, 1);
 
       const removal = new ec.ECPacket(ec.ECOpcode.EC_OP_DLOAD_QUEUE);
       removal.add(downloadRemovalTag(hexHash("a")));
       tracker.apply(removal);
 
-      expect(tracker.files).to.have.lengthOf(0);
+      assert.equal(tracker.files.length, 0);
    });
 
    it("apply() keeps previously known comments when a later push omits the container (kadCommentSearching, unconditional on the wire, reverts to its false default instead)", () => {
@@ -1013,13 +1014,13 @@ describe("DownloadTracker", () => {
       );
       tracker.apply(dirtyPush);
 
-      expect(tracker.files[0]?.kadCommentSearching).to.equal(false);
-      expect(tracker.files[0]?.comments).to.have.lengthOf(1);
+      assert.equal(tracker.files[0]?.kadCommentSearching, false);
+      assert.equal(tracker.files[0]?.comments?.length, 1);
    });
 
    it("apply() returns undefined for a packet that isn't about the download queue", () => {
       const tracker = new ec.DownloadTracker();
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(tracker.apply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP))).to.be.undefined;
+
+      assert.equal(tracker.apply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP)), undefined);
    });
 });

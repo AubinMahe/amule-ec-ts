@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -13,8 +14,8 @@ describe("Daemon.shutdown", () => {
 
       await daemon.shutdown();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SHUTDOWN);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SHUTDOWN);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 });
 
@@ -26,8 +27,8 @@ describe("Daemon.checkVersion", () => {
 
       await daemon.checkVersion();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_VERSION_CHECK);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_VERSION_CHECK);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (e.g. throttled or compiled out)", async () => {

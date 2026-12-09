@@ -1,6 +1,0 @@
-{
-   "reporter": "spec",
-   "extension": ["ts"],
-   "spec": "tests/**/*.test.ts",
-   "node-option": ["import=tsx"]
-}

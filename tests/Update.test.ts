@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -8,7 +9,7 @@ describe("Update.fetch", () => {
       const update = new ec.Update(fake.connection);
 
       await expectRejection(update.fetch(), /EC_TAG_CAN_PARTIAL_UPDATE/);
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("sends EC_OP_GET_UPDATE with EC_TAG_DETAIL_LEVEL=EC_DETAIL_INC_UPDATE", async () => {
@@ -19,9 +20,9 @@ describe("Update.fetch", () => {
 
       await update.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_UPDATE);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_UPDATE);
       const detailTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL);
-      expect(detailTag?.intValue).to.equal(BigInt(ec.ECDetailLevel.EC_DETAIL_INC_UPDATE));
+      assert.equal(detailTag?.intValue, BigInt(ec.ECDetailLevel.EC_DETAIL_INC_UPDATE));
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -52,10 +53,10 @@ describe("Update.fetch", () => {
 
       await update.fetch();
 
-      expect(update.sharedFiles).to.have.lengthOf(1);
-      expect(update.sharedFiles[0]?.name).to.equal("shared.iso");
-      expect(update.downloads).to.have.lengthOf(1);
-      expect(update.downloads[0]?.name).to.equal("download.iso");
+      assert.equal(update.sharedFiles.length, 1);
+      assert.equal(update.sharedFiles[0]?.name, "shared.iso");
+      assert.equal(update.downloads.length, 1);
+      assert.equal(update.downloads[0]?.name, "download.iso");
    });
 
    it("EC_TAG_FILE_REMOVED drops the ECID from both sharedFiles and downloads", async () => {
@@ -70,14 +71,14 @@ describe("Update.fetch", () => {
       );
       fake.queueReply(firstReply);
       await update.fetch();
-      expect(update.sharedFiles).to.have.lengthOf(1);
+      assert.equal(update.sharedFiles.length, 1);
 
       const secondReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
       secondReply.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_FILE_REMOVED, 1));
       fake.queueReply(secondReply);
       await update.fetch();
 
-      expect(update.sharedFiles).to.have.lengthOf(0);
+      assert.equal(update.sharedFiles.length, 0);
    });
 
    it("parses the EC_TAG_CLIENT container's children into clients, decoding the anti-host-order user IP", async () => {
@@ -100,8 +101,8 @@ describe("Update.fetch", () => {
 
       await update.fetch();
 
-      expect(update.clients).to.have.lengthOf(1);
-      expect(update.clients[0]).to.deep.include({
+      assert.equal(update.clients.length, 1);
+      assert.partialDeepStrictEqual(update.clients[0], {
          ecid: 42n,
          name: "peer1",
          userIp: "192.0.2.1",
@@ -126,9 +127,9 @@ describe("Update.fetch", () => {
 
       await update.fetch();
 
-      expect(update.clients[0]?.connected).to.equal(true);
-      expect(update.clients[0]?.modCapabilities?.ipv6).to.equal(true);
-      expect(update.clients[0]?.modCapabilities?.natTraversal).to.equal(false);
+      assert.equal(update.clients[0]?.connected, true);
+      assert.equal(update.clients[0]?.modCapabilities?.ipv6, true);
+      assert.equal(update.clients[0]?.modCapabilities?.natTraversal, false);
    });
 
    it("parses the EC_TAG_SERVER container's children into servers, keyed by ECID", async () => {
@@ -149,8 +150,8 @@ describe("Update.fetch", () => {
 
       await update.fetch();
 
-      expect(update.servers).to.have.lengthOf(1);
-      expect(update.servers[0]).to.deep.include({
+      assert.equal(update.servers.length, 1);
+      assert.partialDeepStrictEqual(update.servers[0], {
          ecid: 7n,
          name: "eMule Security",
          ip: "192.0.2.1",
@@ -175,8 +176,8 @@ describe("Update.fetch", () => {
 
       await update.fetch();
 
-      expect(update.friends).to.have.lengthOf(1);
-      expect(update.friends[0]).to.deep.include({
+      assert.equal(update.friends.length, 1);
+      assert.partialDeepStrictEqual(update.friends[0], {
          ecid: 5n,
          name: "Alice",
          linkedClientEcid: 0n,
@@ -200,7 +201,7 @@ describe("Update.fetch", () => {
 
       await update.fetch();
 
-      expect(update.friends[0]?.connected).to.equal(true);
+      assert.equal(update.friends[0]?.connected, true);
    });
 
    it("merges a later partial poll onto the previous snapshot instead of discarding unmentioned fields", async () => {
@@ -231,9 +232,9 @@ describe("Update.fetch", () => {
       fake.queueReply(secondReply);
       await update.fetch();
 
-      expect(update.clients).to.have.lengthOf(1);
-      expect(update.clients[0]?.name).to.equal("peer1");
-      expect(update.clients[0]?.uploadSpeed).to.equal(200n);
+      assert.equal(update.clients.length, 1);
+      assert.equal(update.clients[0]?.name, "peer1");
+      assert.equal(update.clients[0]?.uploadSpeed, 200n);
    });
 
    it("keeps a client's previous modCapabilities/connected when a later poll omits them (unchanged)", async () => {
@@ -264,8 +265,8 @@ describe("Update.fetch", () => {
       fake.queueReply(secondReply);
       await update.fetch();
 
-      expect(update.clients[0]?.connected).to.equal(true);
-      expect(update.clients[0]?.modCapabilities?.extendedSourceExchange).to.equal(true);
+      assert.equal(update.clients[0]?.connected, true);
+      assert.equal(update.clients[0]?.modCapabilities?.extendedSourceExchange, true);
    });
 
    it("merges a later partial poll onto the previous server snapshot instead of discarding unmentioned fields", async () => {
@@ -296,9 +297,9 @@ describe("Update.fetch", () => {
       fake.queueReply(secondReply);
       await update.fetch();
 
-      expect(update.servers).to.have.lengthOf(1);
-      expect(update.servers[0]?.name).to.equal("eMule Security");
-      expect(update.servers[0]?.port).to.equal(4662n);
+      assert.equal(update.servers.length, 1);
+      assert.equal(update.servers[0]?.name, "eMule Security");
+      assert.equal(update.servers[0]?.port, 4662n);
    });
 
    it("merges a later partial poll onto the previous friend snapshot instead of discarding unmentioned fields", async () => {
@@ -330,8 +331,8 @@ describe("Update.fetch", () => {
       fake.queueReply(secondReply);
       await update.fetch();
 
-      expect(update.friends).to.have.lengthOf(1);
-      expect(update.friends[0]?.name).to.equal("Alice");
-      expect(update.friends[0]?.linkedClientEcid).to.equal(99n);
+      assert.equal(update.friends.length, 1);
+      assert.equal(update.friends[0]?.name, "Alice");
+      assert.equal(update.friends[0]?.linkedClientEcid, 99n);
    });
 });

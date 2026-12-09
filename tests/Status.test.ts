@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -70,29 +71,29 @@ describe("Status.fetch", () => {
 
       await status.fetch();
 
-      expect(fake.sent).to.have.lengthOf(2);
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_STAT_REQ);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL)?.intValue).to.equal(BigInt(ec.ECDetailLevel.EC_DETAIL_FULL));
-      expect(fake.sent[1]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_CONNSTATE);
-      expect(status.uploadSpeed).to.equal(1_000n);
-      expect(status.downloadSpeed).to.equal(2_000n);
-      expect(status.ed2kConnected).to.equal(true);
-      expect(status.kadRunning).to.equal(true);
-      expect(status.kadConnected).to.equal(false);
-      expect(status.ed2kId).to.equal(999_999n);
+      assert.equal(fake.sent.length, 2);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_STAT_REQ);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL)?.intValue, BigInt(ec.ECDetailLevel.EC_DETAIL_FULL));
+      assert.equal(fake.sent[1]?.opcode, ec.ECOpcode.EC_OP_GET_CONNSTATE);
+      assert.equal(status.uploadSpeed, 1_000n);
+      assert.equal(status.downloadSpeed, 2_000n);
+      assert.equal(status.ed2kConnected, true);
+      assert.equal(status.kadRunning, true);
+      assert.equal(status.kadConnected, false);
+      assert.equal(status.ed2kId, 999_999n);
       // Below the "High ID" threshold (16_777_216) => Low ID.
-      expect(status.hasLowId).to.equal(true);
-      expect(status.serverName).to.equal("eMule Security");
-      expect(status.serverIp).to.equal("192.0.2.1");
-      expect(status.serverPort).to.equal(4712);
-      expect(status.ed2kConnectedSince).to.equal(1_735_689_600n);
-      expect(status.kadConnectedSince).to.equal(1_735_689_700n);
-      expect(status.tempFreeSpace).to.equal(500_000_000n);
-      expect(status.incomingFreeSpace).to.equal(300_000_000n);
-      expect(status.cpuMilliseconds).to.equal(12_345n);
-      expect(status.residentMemoryBytes).to.equal(67_890_000n);
-      expect(status.activeConnections).to.equal(42n);
-      expect(status.uptimeSeconds).to.equal(3_600n);
+      assert.equal(status.hasLowId, true);
+      assert.equal(status.serverName, "eMule Security");
+      assert.equal(status.serverIp, "192.0.2.1");
+      assert.equal(status.serverPort, 4712);
+      assert.equal(status.ed2kConnectedSince, 1_735_689_600n);
+      assert.equal(status.kadConnectedSince, 1_735_689_700n);
+      assert.equal(status.tempFreeSpace, 500_000_000n);
+      assert.equal(status.incomingFreeSpace, 300_000_000n);
+      assert.equal(status.cpuMilliseconds, 12_345n);
+      assert.equal(status.residentMemoryBytes, 67_890_000n);
+      assert.equal(status.activeConnections, 42n);
+      assert.equal(status.uptimeSeconds, 3_600n);
    });
 
    it("throws when the EC_OP_STAT_REQ reply has an unexpected opcode", async () => {
@@ -125,20 +126,20 @@ describe("Status.applyNotification", () => {
       notification.add(connStateTag({ bitmask: 0x04 }));
       const applied = status.applyNotification(notification);
 
-      expect(applied).to.equal(true);
-      expect(status.kadConnected).to.equal(true);
-      expect(status.ed2kConnected).to.equal(false);
+      assert.equal(applied, true);
+      assert.equal(status.kadConnected, true);
+      assert.equal(status.ed2kConnected, false);
       // fetch()'s stats snapshot must survive a connState-only notification.
-      expect(status.uploadSpeed).to.equal(1_000n);
+      assert.equal(status.uploadSpeed, 1_000n);
    });
 
    it("returns false for any opcode other than EC_OP_STATS", () => {
       const status = new ec.Status(createFakeConnection().connection);
-      expect(status.applyNotification(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP))).to.equal(false);
+      assert.equal(status.applyNotification(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP)), false);
    });
 
    it("returns false when the EC_OP_STATS packet carries no EC_TAG_CONNSTATE", () => {
       const status = new ec.Status(createFakeConnection().connection);
-      expect(status.applyNotification(new ec.ECPacket(ec.ECOpcode.EC_OP_STATS))).to.equal(false);
+      assert.equal(status.applyNotification(new ec.ECPacket(ec.ECOpcode.EC_OP_STATS)), false);
    });
 });

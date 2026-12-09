@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection, hexHash } from "./testUtils.js";
 
@@ -68,22 +69,21 @@ describe("parseFileComments", () => {
 
       const comments = ec.parseFileComments(tag);
 
-      expect(comments).to.have.lengthOf(2);
-      expect(comments?.[0]).to.deep.equal(new ec.FileComment("Alice", "one.avi", ec.FileRating.EXCELLENT, "Great!"));
-      expect(comments?.[1]).to.deep.equal(new ec.FileComment("Bob", "one (copy).avi", ec.FileRating.POOR, "Meh."));
+      assert.equal(comments?.length, 2);
+      assert.deepEqual(comments?.[0], new ec.FileComment("Alice", "one.avi", ec.FileRating.EXCELLENT, "Great!"));
+      assert.deepEqual(comments?.[1], new ec.FileComment("Bob", "one (copy).avi", ec.FileRating.POOR, "Meh."));
    });
 
    it("returns undefined when the file tag carries no EC_TAG_PARTFILE_COMMENTS container", () => {
       const tag = sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi" });
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(ec.parseFileComments(tag)).to.be.undefined;
+      assert.equal(ec.parseFileComments(tag), undefined);
    });
 
    it("returns an empty array for a present-but-empty container", () => {
       const tag = sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi", comments: commentsTag([]) });
 
-      expect(ec.parseFileComments(tag)).to.deep.equal([]);
+      assert.deepEqual(ec.parseFileComments(tag), []);
    });
 });
 
@@ -92,14 +92,14 @@ describe("parseKadCommentSearching", () => {
       const running = sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi", kadCommentSearching: true });
       const idle = sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi", kadCommentSearching: false });
 
-      expect(ec.parseKadCommentSearching(running)).to.equal(true);
-      expect(ec.parseKadCommentSearching(idle)).to.equal(false);
+      assert.equal(ec.parseKadCommentSearching(running), true);
+      assert.equal(ec.parseKadCommentSearching(idle), false);
    });
 
    it("defaults to false when absent", () => {
       const tag = sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi" });
 
-      expect(ec.parseKadCommentSearching(tag)).to.equal(false);
+      assert.equal(ec.parseKadCommentSearching(tag), false);
    });
 });
 
@@ -113,9 +113,9 @@ describe("SharedFiles.fetch", () => {
 
       await sharedFiles.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_SHARED_FILES);
-      expect(sharedFiles.files).to.have.lengthOf(1);
-      expect(sharedFiles.files[0]?.name).to.equal("one.avi");
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_SHARED_FILES);
+      assert.equal(sharedFiles.files.length, 1);
+      assert.equal(sharedFiles.files[0]?.name, "one.avi");
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -143,9 +143,9 @@ describe("SharedFiles.fetch", () => {
 
       await sharedFiles.fetch();
 
-      expect(sharedFiles.files[0]?.kadCommentSearching).to.equal(true);
-      expect(sharedFiles.files[0]?.comments).to.have.lengthOf(1);
-      expect(sharedFiles.files[0]?.comments?.[0]?.userName).to.equal("Alice");
+      assert.equal(sharedFiles.files[0]?.kadCommentSearching, true);
+      assert.equal(sharedFiles.files[0]?.comments?.length, 1);
+      assert.equal(sharedFiles.files[0]?.comments?.[0]?.userName, "Alice");
    });
 
    it("decodes EC_TAG_KNOWNFILE_PATH onto path, undefined when absent", async () => {
@@ -158,9 +158,9 @@ describe("SharedFiles.fetch", () => {
 
       await sharedFiles.fetch();
 
-      expect(sharedFiles.files[0]?.path).to.equal("/home/user/Shared");
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(sharedFiles.files[1]?.path).to.be.undefined;
+      assert.equal(sharedFiles.files[0]?.path, "/home/user/Shared");
+
+      assert.equal(sharedFiles.files[1]?.path, undefined);
    });
 });
 
@@ -172,8 +172,8 @@ describe("SharedFiles.reload", () => {
 
       await sharedFiles.reload();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SHAREDFILES_RELOAD);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SHAREDFILES_RELOAD);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws when the daemon replies with anything other than EC_OP_NOOP", async () => {
@@ -193,11 +193,11 @@ describe("SharedFiles.setPriority", () => {
 
       await sharedFiles.setPriority(hexHash("a"), ec.ECDownloadPriority.PR_HIGH);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SHARED_SET_PRIO);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SHARED_SET_PRIO);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
       const prioTag = hashTag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_PRIO);
-      expect(prioTag?.intValue).to.equal(BigInt(ec.ECDownloadPriority.PR_HIGH));
+      assert.equal(prioTag?.intValue, BigInt(ec.ECDownloadPriority.PR_HIGH));
    });
 
    it("throws a generic error on any unexpected opcode (no EC_OP_FAILED case exists)", async () => {
@@ -219,9 +219,9 @@ describe("SharedFiles.refreshMediaMetadata", () => {
 
       await sharedFiles.refreshMediaMetadata(hexHash("a"));
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_REFRESH_MEDIA_METADATA);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_REFRESH_MEDIA_METADATA);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (disabled in preferences, or ineligible file)", async () => {
@@ -253,9 +253,9 @@ describe("SharedFiles.refreshAllMediaMetadata", () => {
 
       const queued = await sharedFiles.refreshAllMediaMetadata();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_REFRESH_MEDIA_METADATA);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
-      expect(queued).to.equal(42);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_REFRESH_MEDIA_METADATA);
+      assert.equal(fake.sent[0]?.tags.length, 0);
+      assert.equal(queued, 42);
    });
 
    it("returns 0 when the reply carries no EC_TAG_KNOWNFILE_MEDIA_QUEUED tag", async () => {
@@ -265,7 +265,7 @@ describe("SharedFiles.refreshAllMediaMetadata", () => {
 
       const queued = await sharedFiles.refreshAllMediaMetadata();
 
-      expect(queued).to.equal(0);
+      assert.equal(queued, 0);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (disabled in preferences)", async () => {
@@ -285,7 +285,7 @@ describe("SharedFiles.getSharedDirs", () => {
       const sharedFiles = new ec.SharedFiles(fake.connection);
 
       await expectRejection(sharedFiles.getSharedDirs(), /EC_TAG_CAN_SHAREDDIRS_CONFIG/);
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("parses each EC_TAG_SHAREDDIR into a SharedDir, decoding EC_TAG_SHAREDDIR_RECURSIVE", async () => {
@@ -303,8 +303,8 @@ describe("SharedFiles.getSharedDirs", () => {
 
       const dirs = await sharedFiles.getSharedDirs();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_SHARED_DIRS);
-      expect(dirs).to.deep.equal([new ec.SharedDir("/incoming", false), new ec.SharedDir("/media", true)]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_SHARED_DIRS);
+      assert.deepEqual(dirs, [new ec.SharedDir("/incoming", false), new ec.SharedDir("/media", true)]);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -323,7 +323,7 @@ describe("SharedFiles.setSharedDirs", () => {
       const sharedFiles = new ec.SharedFiles(fake.connection);
 
       await expectRejection(sharedFiles.setSharedDirs([]), /EC_TAG_CAN_SHAREDDIRS_CONFIG/);
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("sends one EC_TAG_SHAREDDIR per dir, with EC_TAG_SHAREDDIR_RECURSIVE only when recursive", async () => {
@@ -334,17 +334,17 @@ describe("SharedFiles.setSharedDirs", () => {
 
       await sharedFiles.setSharedDirs([new ec.SharedDir("/incoming", false), new ec.SharedDir("/media", true)]);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SET_SHARED_DIRS);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SET_SHARED_DIRS);
       const dirTags = fake.sent[0]?.tags.filter((tag) => {
          const name: ec.ECTagNames = tag.name;
          return name === ec.ECTagNames.EC_TAG_SHAREDDIR;
       });
-      expect(dirTags).to.have.lengthOf(2);
-      expect((dirTags?.[0] as ec.ECStringTag).value).to.equal("/incoming");
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(dirTags?.[0]?.findChild(ec.ECTagNames.EC_TAG_SHAREDDIR_RECURSIVE)).to.be.undefined;
-      expect((dirTags?.[1] as ec.ECStringTag).value).to.equal("/media");
-      expect(dirTags?.[1]?.findChild(ec.ECTagNames.EC_TAG_SHAREDDIR_RECURSIVE)?.intValue).to.equal(1n);
+      assert.equal(dirTags.length, 2);
+      assert.equal((dirTags?.[0] as ec.ECStringTag).value, "/incoming");
+
+      assert.equal(dirTags?.[0]?.findChild(ec.ECTagNames.EC_TAG_SHAREDDIR_RECURSIVE), undefined);
+      assert.equal((dirTags?.[1] as ec.ECStringTag).value, "/media");
+      assert.equal(dirTags?.[1]?.findChild(ec.ECTagNames.EC_TAG_SHAREDDIR_RECURSIVE)?.intValue, 1n);
    });
 
    it("parses EC_TAG_SHAREDDIR_REJECTED entries into SharedDirRejection, empty when none rejected", async () => {
@@ -360,7 +360,7 @@ describe("SharedFiles.setSharedDirs", () => {
 
       const rejections = await sharedFiles.setSharedDirs([new ec.SharedDir("/nope", false)]);
 
-      expect(rejections).to.deep.equal([new ec.SharedDirRejection("/nope", ec.SharedDirRejectReason.MISSING_OR_NOT_A_DIRECTORY)]);
+      assert.deepEqual(rejections, [new ec.SharedDirRejection("/nope", ec.SharedDirRejectReason.MISSING_OR_NOT_A_DIRECTORY)]);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -381,13 +381,13 @@ describe("SharedFiles.setComment", () => {
 
       await sharedFiles.setComment(hexHash("a"), "Great file", ec.FileRating.EXCELLENT);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SHARED_FILE_SET_COMMENT);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SHARED_FILE_SET_COMMENT);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
       const commentTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE_COMMENT);
-      expect((commentTag as ec.ECStringTag).value).to.equal("Great file");
+      assert.equal((commentTag as ec.ECStringTag).value, "Great file");
       const ratingTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE_RATING);
-      expect(ratingTag?.intValue).to.equal(BigInt(ec.FileRating.EXCELLENT));
+      assert.equal(ratingTag?.intValue, BigInt(ec.FileRating.EXCELLENT));
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -407,9 +407,9 @@ describe("SharedFiles.searchKadNotes", () => {
 
       await sharedFiles.searchKadNotes(hexHash("a"));
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SHARED_FILE_SEARCH_KAD_NOTES);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SHARED_FILE_SEARCH_KAD_NOTES);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -429,9 +429,9 @@ describe("SharedFiles.verifyLocalData", () => {
 
       await sharedFiles.verifyLocalData(hexHash("a"));
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_VERIFY_LOCAL_DATA);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_VERIFY_LOCAL_DATA);
       const hashTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -448,7 +448,7 @@ describe("SharedFiles.parseNotification", () => {
       const packet = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
       packet.add(sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi" }));
 
-      expect(ec.SharedFiles.parseNotification(packet)?.name).to.equal("one.avi");
+      assert.equal(ec.SharedFiles.parseNotification(packet)?.name, "one.avi");
    });
 
    it("also recognizes a removal notification's EC_TAG_PARTFILE shape", () => {
@@ -456,13 +456,12 @@ describe("SharedFiles.parseNotification", () => {
       packet.add(sharedFileRemovalTag(hexHash("a")));
 
       const file = ec.SharedFiles.parseNotification(packet);
-      expect(file?.removed).to.equal(true);
-      expect(file?.hash).to.equal(hexHash("a"));
+      assert.equal(file?.removed, true);
+      assert.equal(file?.hash, hexHash("a"));
    });
 
    it("returns undefined for any other opcode", () => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(ec.SharedFiles.parseNotification(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP))).to.be.undefined;
+      assert.equal(ec.SharedFiles.parseNotification(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP)), undefined);
    });
 });
 
@@ -472,13 +471,13 @@ describe("SharedFileTracker", () => {
       const add = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
       add.add(sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi" }));
       tracker.apply(add);
-      expect(tracker.files).to.have.lengthOf(1);
+      assert.equal(tracker.files.length, 1);
 
       const remove = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
       remove.add(sharedFileRemovalTag(hexHash("a")));
       tracker.apply(remove);
 
-      expect(tracker.files).to.have.lengthOf(0);
+      assert.equal(tracker.files.length, 0);
    });
 
    it("seed() replaces the tracked set from a SharedFiles instance's files", async () => {
@@ -492,8 +491,8 @@ describe("SharedFileTracker", () => {
       const tracker = new ec.SharedFileTracker();
       tracker.seed(sharedFiles);
 
-      expect(tracker.files).to.have.lengthOf(1);
-      expect(tracker.files[0]?.name).to.equal("one.avi");
+      assert.equal(tracker.files.length, 1);
+      assert.equal(tracker.files[0]?.name, "one.avi");
    });
 
    it("apply() keeps previously known comments when a later push omits the container (kadCommentSearching, unconditional on the wire, reverts to its false default instead)", () => {
@@ -514,8 +513,8 @@ describe("SharedFileTracker", () => {
       dirtyPush.add(sharedFileTag({ ecid: 1, hash: hexHash("a"), name: "one.avi" }));
       tracker.apply(dirtyPush);
 
-      expect(tracker.files[0]?.kadCommentSearching).to.equal(false);
-      expect(tracker.files[0]?.comments).to.have.lengthOf(1);
+      assert.equal(tracker.files[0]?.kadCommentSearching, false);
+      assert.equal(tracker.files[0]?.comments?.length, 1);
    });
 });
 
@@ -538,11 +537,11 @@ describe("SharedFiles.deleteCompletedFile", () => {
 
       await sharedFiles.deleteCompletedFile({ hash: hexHash("a"), ecid: 42, path: "/incoming", name: "one.avi" });
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_KNOWNFILE_DELETE);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE)).to.be.instanceOf(ec.ECHash16Tag);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_ECID)?.intValue).to.equal(42n);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE_PATH)?.stringValue).to.equal("/incoming");
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE_NAME)?.stringValue).to.equal("one.avi");
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_KNOWNFILE_DELETE);
+      assert.ok(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE) instanceof ec.ECHash16Tag);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_ECID)?.intValue, 42n);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KNOWNFILE_PATH)?.stringValue, "/incoming");
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE_NAME)?.stringValue, "one.avi");
    });
 
    it("throws on EC_OP_FAILED with the reason from the daemon", async () => {

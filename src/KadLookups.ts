@@ -1,5 +1,6 @@
 import { ECTagNames } from "./ECTagNames.js";
-import { ECTag, ECCustomTag } from "./ECTags.js";
+import type { ECTag } from "./ECTags.js";
+import { ECCustomTag } from "./ECTags.js";
 
 /**
  * Stable Kad lookup types for EC diagnostics - confirmed against

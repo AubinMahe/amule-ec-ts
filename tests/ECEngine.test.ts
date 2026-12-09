@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import {
    startFakeEcServer,
@@ -11,7 +12,7 @@ import { expectRejection, hexHash } from "./testUtils.js";
 
 describe("ECEngine.connection", () => {
    it("throws before ECEngine.start() has ever completed", () => {
-      expect(() => ec.ECEngine.connection).to.throw(/ECEngine\.start\(\)/);
+      assert.throws(() => ec.ECEngine.connection, /ECEngine\.start\(\)/);
    });
 });
 
@@ -35,12 +36,11 @@ describe("armReconnect", () => {
       );
       const authPasswd = await peer.readPacket();
       const hashTag = authPasswd.find(ec.ECTagNames.EC_TAG_PASSWD_HASH) as ec.ECHash16Tag;
-      expect(Buffer.from(hashTag.value)).to.deep.equal(Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
+      assert.deepEqual(Buffer.from(hashTag.value), Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_OK));
    }
 
-   it("reconnects and re-authenticates automatically once the connection drops", async function () {
-      this.timeout(5_000);
+   it("reconnects and re-authenticates automatically once the connection drops", { timeout: 5_000 }, async () => {
       const [connection, firstPeer] = await Promise.all([ec.ECConnection.connect("127.0.0.1", server.port), server.nextPeer()]);
       await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(firstPeer)]);
 
@@ -61,7 +61,7 @@ describe("armReconnect", () => {
       // re-authenticated.
       await connection.send(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
       const afterReconnect = await secondPeer.readPacket();
-      expect(afterReconnect.opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
+      assert.equal(afterReconnect.opcode, ec.ECOpcode.EC_OP_NOOP);
 
       // armReconnect() re-arms itself on every successful reconnect (see its doc) - without
       // this, the fake server's cleanup below (destroying the still-open second socket)
@@ -95,7 +95,7 @@ describe("ECEngine.start", () => {
       );
       const authPasswd = await peer.readPacket();
       const hashTag = authPasswd.find(ec.ECTagNames.EC_TAG_PASSWD_HASH) as ec.ECHash16Tag;
-      expect(Buffer.from(hashTag.value)).to.deep.equal(Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
+      assert.deepEqual(Buffer.from(hashTag.value), Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_OK));
       return authRequest;
    }
@@ -106,11 +106,11 @@ describe("ECEngine.start", () => {
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
 
-      expect(ec.ECEngine.connection).to.be.instanceOf(ec.ECConnection);
-      expect(ec.ECEngine.connection.localCapabilities.notify).to.equal(false);
-      expect(ec.ECEngine.connection.localCapabilities.multiSearch).to.equal(false);
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY)).to.equal(false);
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_MULTI_SEARCH)).to.equal(false);
+      assert.ok(ec.ECEngine.connection instanceof ec.ECConnection);
+      assert.equal(ec.ECEngine.connection.localCapabilities.notify, false);
+      assert.equal(ec.ECEngine.connection.localCapabilities.multiSearch, false);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY), false);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_MULTI_SEARCH), false);
    });
 
    it("keeps the default request timeout unless requestTimeoutMs is given, and applies it when it is", async () => {
@@ -118,7 +118,7 @@ describe("ECEngine.start", () => {
          ec.ECEngine.start({ host: "127.0.0.1", port: server.port, passwordHash: PASSWORD_HASH }),
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
-      expect(ec.ECEngine.connection.requestTimeoutMs).to.equal(ec.ECConnection.DEFAULT_REQUEST_TIMEOUT_MS);
+      assert.equal(ec.ECEngine.connection.requestTimeoutMs, ec.ECConnection.DEFAULT_REQUEST_TIMEOUT_MS);
 
       ec.ECEngine.connection.removeAllListeners("disconnected");
       await Promise.all([
@@ -126,7 +126,7 @@ describe("ECEngine.start", () => {
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
 
-      expect(ec.ECEngine.connection.requestTimeoutMs).to.equal(1234);
+      assert.equal(ec.ECEngine.connection.requestTimeoutMs, 1234);
    });
 
    it("keeps the default (no pacing) unless minRequestIntervalMs is given, and applies it when it is", async () => {
@@ -134,7 +134,7 @@ describe("ECEngine.start", () => {
          ec.ECEngine.start({ host: "127.0.0.1", port: server.port, passwordHash: PASSWORD_HASH }),
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
-      expect(ec.ECEngine.connection.minRequestIntervalMs).to.equal(0);
+      assert.equal(ec.ECEngine.connection.minRequestIntervalMs, 0);
 
       ec.ECEngine.connection.removeAllListeners("disconnected");
       await Promise.all([
@@ -142,7 +142,7 @@ describe("ECEngine.start", () => {
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
 
-      expect(ec.ECEngine.connection.minRequestIntervalMs).to.equal(1234);
+      assert.equal(ec.ECEngine.connection.minRequestIntervalMs, 1234);
    });
 
    it("sets localCapabilities and sends EC_TAG_CAN_NOTIFY/EC_TAG_CAN_MULTI_SEARCH when requested", async () => {
@@ -157,10 +157,10 @@ describe("ECEngine.start", () => {
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
 
-      expect(ec.ECEngine.connection.localCapabilities.notify).to.equal(true);
-      expect(ec.ECEngine.connection.localCapabilities.multiSearch).to.equal(true);
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY)).to.equal(true);
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_MULTI_SEARCH)).to.equal(true);
+      assert.equal(ec.ECEngine.connection.localCapabilities.notify, true);
+      assert.equal(ec.ECEngine.connection.localCapabilities.multiSearch, true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY), true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_MULTI_SEARCH), true);
    });
 
    it("refuses a non-loopback host by default, before ever opening a socket", async () => {
@@ -175,7 +175,7 @@ describe("ECEngine.start", () => {
          ec.ECEngine.start({ host: "127.0.0.1", port: server.port, passwordHash: PASSWORD_HASH }),
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
-      expect(ec.ECEngine.connection.readOnly).to.equal(false);
+      assert.equal(ec.ECEngine.connection.readOnly, false);
 
       ec.ECEngine.connection.removeAllListeners("disconnected");
       await Promise.all([
@@ -183,7 +183,7 @@ describe("ECEngine.start", () => {
          server.nextPeer().then((peer) => acceptAuthentication(peer)),
       ]);
 
-      expect(ec.ECEngine.connection.readOnly).to.equal(true);
+      assert.equal(ec.ECEngine.connection.readOnly, true);
       await expectRejection(
          ec.ECEngine.connection.send(new ec.ECPacket(ec.ECOpcode.EC_OP_SHUTDOWN)),
          /Refusing to send opcode 0x8 on a read-only connection\./,
@@ -200,8 +200,8 @@ describe("ECEngine.start", () => {
          }),
          server.nextPeer().then((peer) => acceptModernSRPAuthentication(peer, PASSWORD_HASH)),
       ]);
-      expect(ec.ECEngine.connection.requireEncryption).to.equal(true);
-      expect(ec.ECEngine.connection.isEncrypted).to.equal(true);
+      assert.equal(ec.ECEngine.connection.requireEncryption, true);
+      assert.equal(ec.ECEngine.connection.isEncrypted, true);
    });
 });
 
@@ -241,7 +241,7 @@ describe("ECEngine.start when the daemon rejects the credentials", () => {
       await refuseAuthentication(peer, SALT);
 
       const error = await outcome;
-      expect(error).to.be.instanceOf(ec.ECAuthenticationError);
+      assert.ok(error instanceof ec.ECAuthenticationError);
       await serverSawClose;
    });
 });
@@ -289,7 +289,7 @@ describe("armReconnect when the daemon rejects the credentials", () => {
             }, 300);
          }),
       ]);
-      expect(outcome).to.equal("gave up");
+      assert.equal(outcome, "gave up");
       await expectRejection(connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP)), /Invalid password\./);
    });
 });

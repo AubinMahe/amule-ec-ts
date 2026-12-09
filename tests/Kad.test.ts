@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -10,8 +11,8 @@ describe("Kad.start", () => {
 
       await kad.start();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_KAD_START);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_KAD_START);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -33,8 +34,8 @@ describe("Kad.stop", () => {
 
       await kad.stop();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_KAD_STOP);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_KAD_STOP);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -54,9 +55,9 @@ describe("Kad.updateNodesFromUrl", () => {
 
       await kad.updateNodesFromUrl("http://www.example.com/nodes.dat");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_KAD_UPDATE_FROM_URL);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_KAD_UPDATE_FROM_URL);
       const urlTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_KADEMLIA_UPDATE_URL);
-      expect((urlTag as ec.ECStringTag).value).to.equal("http://www.example.com/nodes.dat");
+      assert.equal((urlTag as ec.ECStringTag).value, "http://www.example.com/nodes.dat");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -81,7 +82,7 @@ describe("Kad.updateNodesFromUrl", () => {
          await expectRejection(kad.updateNodesFromUrl(url), /Invalid URL/);
       }
 
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("accepts an https: URL", async () => {
@@ -91,7 +92,7 @@ describe("Kad.updateNodesFromUrl", () => {
 
       await kad.updateNodesFromUrl("https://example.com/nodes.dat");
 
-      expect(fake.sent).to.have.lengthOf(1);
+      assert.equal(fake.sent.length, 1);
    });
 });
 
@@ -103,11 +104,11 @@ describe("Kad.bootstrapFromIp", () => {
 
       await kad.bootstrapFromIp("192.0.2.1", 4672);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_KAD_BOOTSTRAP_FROM_IP);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_KAD_BOOTSTRAP_FROM_IP);
       const ipTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_BOOTSTRAP_IP);
-      expect(ipTag?.intValue).to.equal(0x010200c0n);
+      assert.equal(ipTag?.intValue, 0x010200c0n);
       const portTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_BOOTSTRAP_PORT);
-      expect(portTag?.intValue).to.equal(4672n);
+      assert.equal(portTag?.intValue, 4672n);
    });
 
    it("rejects a malformed IPv4 address before sending anything", async () => {
@@ -115,7 +116,7 @@ describe("Kad.bootstrapFromIp", () => {
       const kad = new ec.Kad(fake.connection);
 
       await expectRejection(kad.bootstrapFromIp("not.an.ip", 4672), /Invalid IPv4 address/);
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -140,9 +141,9 @@ describe("Kad.connect", () => {
 
       const messages = await kad.connect();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CONNECT);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
-      expect(messages).to.deep.equal(["Connecting to eD2k...", "Connecting to Kad..."]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CONNECT);
+      assert.equal(fake.sent[0]?.tags.length, 0);
+      assert.deepEqual(messages, ["Connecting to eD2k...", "Connecting to Kad..."]);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -166,8 +167,8 @@ describe("Kad.disconnect", () => {
 
       const messages = await kad.disconnect();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_DISCONNECT);
-      expect(messages).to.deep.equal(["Disconnected from eD2k."]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_DISCONNECT);
+      assert.deepEqual(messages, ["Disconnected from eD2k."]);
    });
 
    it("returns an empty array on EC_OP_NOOP (nothing was connected)", async () => {
@@ -177,7 +178,7 @@ describe("Kad.disconnect", () => {
 
       const messages = await kad.disconnect();
 
-      expect(messages).to.deep.equal([]);
+      assert.deepEqual(messages, []);
    });
 
    it("throws a generic error on any other unexpected opcode", async () => {
@@ -231,15 +232,15 @@ describe("Kad.getLookups", () => {
 
       const reports = await kad.getLookups();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_KAD_LOOKUPS);
-      expect(reports).to.have.lengthOf(1);
-      expect(reports[0]?.target).to.equal("target-hash");
-      expect(reports[0]?.keyword).to.equal("debian");
-      expect(reports[0]?.type).to.equal(ec.KadLookupType.Keyword);
-      expect(reports[0]?.active).to.equal(true);
-      expect(reports[0]?.peers).to.have.lengthOf(1);
-      expect(reports[0]?.peers[0]?.ip).to.equal("127.0.0.1");
-      expect(reports[0]?.peers[0]?.port).to.equal(4672);
-      expect(reports[0]?.peers[0]?.results).to.equal(5);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_KAD_LOOKUPS);
+      assert.equal(reports.length, 1);
+      assert.equal(reports[0]?.target, "target-hash");
+      assert.equal(reports[0]?.keyword, "debian");
+      assert.equal(reports[0]?.type, ec.KadLookupType.Keyword);
+      assert.equal(reports[0]?.active, true);
+      assert.equal(reports[0]?.peers.length, 1);
+      assert.equal(reports[0]?.peers[0]?.ip, "127.0.0.1");
+      assert.equal(reports[0]?.peers[0]?.port, 4672);
+      assert.equal(reports[0]?.peers[0]?.results, 5);
    });
 });

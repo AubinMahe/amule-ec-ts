@@ -1,7 +1,8 @@
 import { debuglog } from "node:util";
 import { ECOpcode } from "./ECOpcode.js";
-import { ECCapabilities } from "./ECCapabilities.js";
-import { ECTag, ECTagDecoder, encodeCount } from "./ECTags.js";
+import type { ECCapabilities } from "./ECCapabilities.js";
+import type { ECTag } from "./ECTags.js";
+import { ECTagDecoder, encodeCount } from "./ECTags.js";
 
 const debug = debuglog("amule-ec:packet");
 

@@ -1,4 +1,4 @@
-import { ECConnection } from "./ECConnection.js";
+import type { ECConnection } from "./ECConnection.js";
 
 /**
  * Common shape for the EC domain objects that own a connection and know

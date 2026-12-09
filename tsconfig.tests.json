@@ -1,13 +1,20 @@
 {
    "extends"        : "./tsconfig.json",
    "compilerOptions": {
-      "declaration"    : false,
-      "declarationMap" : false,
-      "noEmit"         : true,
+      "composite"      : true,
+      "declaration"    : true,
+      "declarationDir" : "./.tsbuild/tests/types",
+      "declarationMap" : true,
+      "esModuleInterop": true,
+      "incremental"    : true,
+      "inlineSourceMap": true,
+      "inlineSources"  : true,
+      "lib"            : ["ES2024"],
+      "noEmitOnError"  : true,
+      "outDir"         : "./dist-tests",
       "rootDir"        : ".",
-      "sourceMap"      : false,
-      "tsBuildInfoFile": "./tsconfig.tests.tsbuildinfo",
-      "types"          : ["node", "mocha"]
+      "tsBuildInfoFile": "./.tsbuild/tests/tsconfig.tests.tsbuildinfo",
+      "types"          : ["node"]
    },
    "include": [
       "./src/**/*.ts",

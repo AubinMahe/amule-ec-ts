@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -12,9 +13,9 @@ describe("Log.fetch", () => {
 
       await log.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_LOG);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
-      expect(log.lines).to.deep.equal(["line one", "line two"]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_LOG);
+      assert.equal(fake.sent[0]?.tags.length, 0);
+      assert.deepEqual(log.lines, ["line one", "line two"]);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -34,7 +35,7 @@ describe("Log.reset", () => {
 
       await log.reset();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_RESET_LOG);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_RESET_LOG);
    });
 
    it("throws when the daemon replies with anything other than EC_OP_NOOP", async () => {
@@ -54,10 +55,10 @@ describe("Log.addLine", () => {
 
       await log.addLine("hello");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_ADDLOGLINE);
-      expect((fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal("hello");
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_LOG_TO_STATUS)).to.be.undefined;
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_ADDLOGLINE);
+      assert.equal((fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, "hello");
+
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_LOG_TO_STATUS), undefined);
    });
 
    it("adds a bare presence-only EC_TAG_LOG_TO_STATUS tag when toStatus is true", async () => {
@@ -67,7 +68,7 @@ describe("Log.addLine", () => {
 
       await log.addLine("hello", true);
 
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_LOG_TO_STATUS)).to.be.instanceOf(ec.ECCustomTag);
+      assert.ok(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_LOG_TO_STATUS) instanceof ec.ECCustomTag);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -89,9 +90,9 @@ describe("Log.fetchLast", () => {
 
       const last = await log.fetchLast();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_LAST_LOG_ENTRY);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
-      expect(last).to.equal("last line");
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_LAST_LOG_ENTRY);
+      assert.equal(fake.sent[0]?.tags.length, 0);
+      assert.equal(last, "last line");
    });
 
    it("does not touch the cached .lines from a prior fetch()", async () => {
@@ -107,7 +108,7 @@ describe("Log.fetchLast", () => {
       fake.queueReply(lastReply);
       await log.fetchLast();
 
-      expect(log.lines).to.deep.equal(["line one", "line two"]);
+      assert.deepEqual(log.lines, ["line one", "line two"]);
    });
 
    it("returns undefined for an empty log", async () => {
@@ -117,8 +118,7 @@ describe("Log.fetchLast", () => {
       reply.add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, ""));
       fake.queueReply(reply);
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(await log.fetchLast()).to.be.undefined;
+      assert.equal(await log.fetchLast(), undefined);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -140,8 +140,8 @@ describe("DebugLog.fetch", () => {
 
       await log.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_DEBUGLOG);
-      expect(log.lines).to.deep.equal(["debug one", "debug two"]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_DEBUGLOG);
+      assert.deepEqual(log.lines, ["debug one", "debug two"]);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -161,7 +161,7 @@ describe("DebugLog.reset", () => {
 
       await log.reset();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_RESET_DEBUGLOG);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_RESET_DEBUGLOG);
    });
 
    it("throws when the daemon replies with anything other than EC_OP_NOOP", async () => {
@@ -181,8 +181,8 @@ describe("DebugLog.addLine", () => {
 
       await log.addLine("debug hello");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_ADDDEBUGLOGLINE);
-      expect((fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal("debug hello");
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_ADDDEBUGLOGLINE);
+      assert.equal((fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, "debug hello");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {

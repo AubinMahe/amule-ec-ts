@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -19,10 +20,10 @@ describe("Preferences.getMessageFilter", () => {
 
       const prefs = await preferences.getMessageFilter();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_PREFERENCES);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_PREFERENCES);
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.MESSAGEFILTER));
-      expect(prefs).to.deep.equal({
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.MESSAGEFILTER));
+      assert.deepEqual(prefs, {
          enabled: true,
          filterAll: false,
          friendsOnly: false,
@@ -71,18 +72,18 @@ describe("Preferences.setMessageFilter", () => {
       });
 
       const sent = fake.sent[0];
-      expect(sent?.opcode).to.equal(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      assert.equal(sent?.opcode, ec.ECOpcode.EC_OP_SET_PREFERENCES);
       const detailTag = sent?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL);
-      expect(detailTag?.intValue).to.equal(BigInt(ec.ECDetailLevel.EC_DETAIL_UPDATE));
+      assert.equal(detailTag?.intValue, BigInt(ec.ECDetailLevel.EC_DETAIL_UPDATE));
       const section = sent?.find(ec.ECTagNames.EC_TAG_PREFS_MESSAGEFILTER);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_MSGFILTER_ENABLED)).to.not.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_MSGFILTER_FRIENDS)).to.not.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_MSGFILTER_ALL)).to.be.undefined;
-      expect(section?.childString(ec.ECTagNames.EC_TAG_MSGFILTER_KEYWORDS)).to.equal("kw");
-      expect(section?.childString(ec.ECTagNames.EC_TAG_MSGFILTER_COMMENT_KEYWORDS)).to.equal("ck");
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_MSGFILTER_ENABLED), undefined);
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_MSGFILTER_FRIENDS), undefined);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_MSGFILTER_ALL), undefined);
+      assert.equal(section?.childString(ec.ECTagNames.EC_TAG_MSGFILTER_KEYWORDS), "kw");
+      assert.equal(section?.childString(ec.ECTagNames.EC_TAG_MSGFILTER_COMMENT_KEYWORDS), "ck");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -179,8 +180,8 @@ describe("Preferences.getConnections", () => {
       const prefs = await preferences.getConnections();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.CONNECTIONS));
-      expect(prefs).to.deep.equal(connectionsPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.CONNECTIONS));
+      assert.deepEqual(prefs, connectionsPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -201,15 +202,15 @@ describe("Preferences.setConnections", () => {
       await preferences.setConnections(connectionsPrefsFixture());
 
       const sent = fake.sent[0];
-      expect(sent?.opcode).to.equal(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      assert.equal(sent?.opcode, ec.ECOpcode.EC_OP_SET_PREFERENCES);
       const section = sent?.find(ec.ECTagNames.EC_TAG_PREFS_CONNECTIONS);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_CONN_AUTOCONNECT)).to.not.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_CONN_RECONNECT)).to.be.undefined;
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_PROXY_ENABLE)).to.equal(0n);
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_CONN_UPNP_ENABLED)).to.equal(1n);
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_PROXY_TYPE)).to.equal(BigInt(ec.ECProxyType.NONE));
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_CONN_AUTOCONNECT), undefined);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_CONN_RECONNECT), undefined);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_PROXY_ENABLE), 0n);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_CONN_UPNP_ENABLED), 1n);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_PROXY_TYPE), BigInt(ec.ECProxyType.NONE));
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -270,8 +271,8 @@ describe("Preferences.getFiles", () => {
       const prefs = await preferences.getFiles();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.FILES));
-      expect(prefs).to.deep.equal(filesPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.FILES));
+      assert.deepEqual(prefs, filesPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -292,17 +293,17 @@ describe("Preferences.setFiles", () => {
       await preferences.setFiles(filesPrefsFixture());
 
       const sent = fake.sent[0];
-      expect(sent?.opcode).to.equal(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      assert.equal(sent?.opcode, ec.ECOpcode.EC_OP_SET_PREFERENCES);
       const section = sent?.find(ec.ECTagNames.EC_TAG_PREFS_FILES);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_FILES_ICH_ENABLED)).to.not.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_FILES_AICH_TRUST)).to.be.undefined;
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_FILES_ICH_ENABLED), undefined);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_FILES_AICH_TRUST), undefined);
       // FILES_MMAP_SUPPORTED is GET-only informational - never sent back.
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_FILES_MMAP_SUPPORTED)).to.be.undefined;
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_FILES_MIN_FREE_SPACE)).to.equal(500n);
-      expect(section?.childString(ec.ECTagNames.EC_TAG_FILES_MEDIA_FFPROBE_PATH)).to.equal("/usr/bin/ffprobe");
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_FILES_MMAP_SUPPORTED), undefined);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_FILES_MIN_FREE_SPACE), 500n);
+      assert.equal(section?.childString(ec.ECTagNames.EC_TAG_FILES_MEDIA_FFPROBE_PATH), "/usr/bin/ffprobe");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -350,8 +351,8 @@ describe("Preferences.getDirectories", () => {
       const prefs = await preferences.getDirectories();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.DIRECTORIES));
-      expect(prefs).to.deep.equal(directoriesPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.DIRECTORIES));
+      assert.deepEqual(prefs, directoriesPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -372,15 +373,15 @@ describe("Preferences.setDirectories", () => {
       await preferences.setDirectories(directoriesPrefsFixture());
 
       const sent = fake.sent[0];
-      expect(sent?.opcode).to.equal(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      assert.equal(sent?.opcode, ec.ECOpcode.EC_OP_SET_PREFERENCES);
       const section = sent?.find(ec.ECTagNames.EC_TAG_PREFS_DIRECTORIES);
       const sharedTag = section?.findChild(ec.ECTagNames.EC_TAG_DIRECTORIES_SHARED);
-      expect(sharedTag?.intValue).to.equal(2n);
-      expect(sharedTag?.children.map((child) => (child instanceof ec.ECStringTag ? child.value : undefined))).to.deep.equal([
-         "/media/movies",
-         "/media/music",
-      ]);
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_DIRECTORIES_EXCLUDE_REGEX)).to.equal(0n);
+      assert.equal(sharedTag?.intValue, 2n);
+      assert.deepEqual(
+         sharedTag?.children.map((child) => (child instanceof ec.ECStringTag ? child.value : undefined)),
+         ["/media/movies", "/media/music"],
+      );
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_DIRECTORIES_EXCLUDE_REGEX), 0n);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -431,8 +432,8 @@ describe("Preferences.getSecurity", () => {
       const prefs = await preferences.getSecurity();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.SECURITY));
-      expect(prefs).to.deep.equal(securityPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.SECURITY));
+      assert.deepEqual(prefs, securityPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -453,11 +454,11 @@ describe("Preferences.setSecurity", () => {
       await preferences.setSecurity(securityPrefsFixture());
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_SECURITY);
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_SECURITY_CAN_SEE_SHARES)).to.equal(BigInt(ec.ECVisibleShareAccess.FRIENDS));
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_IPFILTER_CLIENTS)).to.not.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_IPFILTER_PARANOID)).to.be.undefined;
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_SECURITY_CAN_SEE_SHARES), BigInt(ec.ECVisibleShareAccess.FRIENDS));
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_IPFILTER_CLIENTS), undefined);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_IPFILTER_PARANOID), undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -494,8 +495,8 @@ describe("Preferences.getOnlineSig", () => {
       const prefs = await preferences.getOnlineSig();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.ONLINESIG));
-      expect(prefs).to.deep.equal(onlineSigPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.ONLINESIG));
+      assert.deepEqual(prefs, onlineSigPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -516,10 +517,10 @@ describe("Preferences.setOnlineSig", () => {
       await preferences.setOnlineSig(onlineSigPrefsFixture());
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_ONLINESIG);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_ONLINESIG_ENABLED)).to.not.be.undefined;
-      expect(section?.childString(ec.ECTagNames.EC_TAG_ONLINESIG_DIRECTORY)).to.equal("/home/user/.aMule/OnlineSig");
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_ONLINESIG_UPDATE)).to.equal(5n);
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_ONLINESIG_ENABLED), undefined);
+      assert.equal(section?.childString(ec.ECTagNames.EC_TAG_ONLINESIG_DIRECTORY), "/home/user/.aMule/OnlineSig");
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_ONLINESIG_UPDATE), 5n);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -568,8 +569,8 @@ describe("Preferences.getServers (preferences section)", () => {
       const prefs = await preferences.getServers();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.SERVERS));
-      expect(prefs).to.deep.equal(serversPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.SERVERS));
+      assert.deepEqual(prefs, serversPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -590,11 +591,11 @@ describe("Preferences.setServers (preferences section)", () => {
       await preferences.setServers(serversPrefsFixture());
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_SERVERS);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_SERVERS_REMOVE_DEAD)).to.not.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_SERVERS_MANUAL_HIGH_PRIO)).to.be.undefined;
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_SERVERS_DEAD_SERVER_RETRIES)).to.equal(3n);
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_SERVERS_REMOVE_DEAD), undefined);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_SERVERS_MANUAL_HIGH_PRIO), undefined);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_SERVERS_DEAD_SERVER_RETRIES), 3n);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -621,8 +622,8 @@ describe("Preferences.getKademlia", () => {
       const prefs = await preferences.getKademlia();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.KADEMLIA));
-      expect(prefs).to.deep.equal({
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.KADEMLIA));
+      assert.deepEqual(prefs, {
          nodesUpdateUrl: "http://example.com/nodes.dat",
       });
    });
@@ -647,7 +648,7 @@ describe("Preferences.setKademlia", () => {
       });
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_KADEMLIA);
-      expect(section?.childString(ec.ECTagNames.EC_TAG_KADEMLIA_UPDATE_URL)).to.equal("http://example.com/nodes.dat");
+      assert.equal(section?.childString(ec.ECTagNames.EC_TAG_KADEMLIA_UPDATE_URL), "http://example.com/nodes.dat");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -692,8 +693,8 @@ describe("Preferences.getGeneral", () => {
       const prefs = await preferences.getGeneral();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.GENERAL));
-      expect(prefs).to.deep.equal(generalPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.GENERAL));
+      assert.deepEqual(prefs, generalPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -714,13 +715,13 @@ describe("Preferences.setGeneral", () => {
       await preferences.setGeneral(generalPrefsFixture());
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_GENERAL);
-      expect(section?.childString(ec.ECTagNames.EC_TAG_USER_NICK)).to.equal("aMuleUser");
+      assert.equal(section?.childString(ec.ECTagNames.EC_TAG_USER_NICK), "aMuleUser");
       const hashTag = section?.findChild(ec.ECTagNames.EC_TAG_USER_HASH);
-      expect(hashTag instanceof ec.ECHash16Tag ? Buffer.from(hashTag.value).toString("hex") : undefined).to.equal(USER_HASH_HEX);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_GENERAL_VERSION_CHECK_AVAILABLE)).to.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_GENERAL_UPNP_AVAILABLE)).to.be.undefined;
+      assert.equal(hashTag instanceof ec.ECHash16Tag ? Buffer.from(hashTag.value).toString("hex") : undefined, USER_HASH_HEX);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_GENERAL_VERSION_CHECK_AVAILABLE), undefined);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_GENERAL_UPNP_AVAILABLE), undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -779,8 +780,8 @@ describe("Preferences.getRemoteControls", () => {
       const prefs = await preferences.getRemoteControls();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.REMOTECONTROLS));
-      expect(prefs).to.deep.equal(remoteControlsPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.REMOTECONTROLS));
+      assert.deepEqual(prefs, remoteControlsPrefsFixture());
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -802,16 +803,15 @@ describe("Preferences.setRemoteControls", () => {
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_REMOTECTRL);
       const topHash = section?.findChild(ec.ECTagNames.EC_TAG_PASSWD_HASH);
-      expect(topHash instanceof ec.ECHash16Tag ? Buffer.from(topHash.value).toString("hex") : undefined).to.equal(
-         WEBSERVER_HASH_HEX,
-      );
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_WEBSERVER_GUEST)).to.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_AMULEAPI_PASSWD)).to.not.be.undefined;
+      assert.equal(topHash instanceof ec.ECHash16Tag ? Buffer.from(topHash.value).toString("hex") : undefined, WEBSERVER_HASH_HEX);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_WEBSERVER_GUEST), undefined);
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_AMULEAPI_PASSWD), undefined);
       const guestTag = section?.findChild(ec.ECTagNames.EC_TAG_AMULEAPI_GUEST_PASSWD);
       const guestHash = guestTag?.findChild(ec.ECTagNames.EC_TAG_PASSWD_HASH);
-      expect(guestHash instanceof ec.ECHash16Tag ? Buffer.from(guestHash.value).toString("hex") : undefined).to.equal(
+      assert.equal(
+         guestHash instanceof ec.ECHash16Tag ? Buffer.from(guestHash.value).toString("hex") : undefined,
          AMULEAPI_GUEST_HASH_HEX,
       );
    });
@@ -867,8 +867,8 @@ describe("Preferences.getIP2Country", () => {
       const prefs = await preferences.getIP2Country();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.IP2COUNTRY));
-      expect(prefs).to.deep.equal(ip2CountryPrefsFixture());
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.IP2COUNTRY));
+      assert.deepEqual(prefs, ip2CountryPrefsFixture());
    });
 
    it("leaves the live-status fields undefined when the daemon omits them (no resolver)", async () => {
@@ -889,13 +889,11 @@ describe("Preferences.getIP2Country", () => {
 
       const prefs = await preferences.getIP2Country();
 
-      /* eslint-disable @typescript-eslint/no-unused-expressions -- chai's getter-style assertion */
-      expect(prefs.loadedSource).to.be.undefined;
-      expect(prefs.databasePath).to.be.undefined;
-      expect(prefs.databaseLoaded).to.be.undefined;
-      expect(prefs.downloading).to.be.undefined;
-      expect(prefs.lastResult).to.be.undefined;
-      /* eslint-enable @typescript-eslint/no-unused-expressions */
+      assert.equal(prefs.loadedSource, undefined);
+      assert.equal(prefs.databasePath, undefined);
+      assert.equal(prefs.databaseLoaded, undefined);
+      assert.equal(prefs.downloading, undefined);
+      assert.equal(prefs.lastResult, undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -919,12 +917,12 @@ describe("Preferences.setIP2Country", () => {
       });
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_IP2COUNTRY);
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_IP2COUNTRY_ENABLED)).to.equal(1n);
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_IP2COUNTRY_SOURCE)).to.equal(BigInt(ec.ECGeoIPSource.MAXMIND));
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_IP2COUNTRY_ENABLED), 1n);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_IP2COUNTRY_SOURCE), BigInt(ec.ECGeoIPSource.MAXMIND));
       // SUPPORTED is read-only - never sent back.
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_IP2COUNTRY_SUPPORTED)).to.be.undefined;
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_IP2COUNTRY_UPDATE_NOW)).to.equal(1n);
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_IP2COUNTRY_SUPPORTED), undefined);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_IP2COUNTRY_UPDATE_NOW), 1n);
    });
 
    it("omits UPDATE_NOW when false", async () => {
@@ -935,8 +933,8 @@ describe("Preferences.setIP2Country", () => {
       await preferences.setIP2Country(ip2CountryPrefsFixture());
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_IP2COUNTRY);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_IP2COUNTRY_UPDATE_NOW)).to.be.undefined;
+
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_IP2COUNTRY_UPDATE_NOW), undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -979,8 +977,8 @@ describe("Preferences.getCoreTweaks", () => {
       const prefs = await preferences.getCoreTweaks();
 
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.CORETWEAKS));
-      expect(prefs).to.deep.equal({
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.CORETWEAKS));
+      assert.deepEqual(prefs, {
          maxConnPerFive: 5,
          verbose: false,
          fileBufferSize: 300000,
@@ -1016,10 +1014,10 @@ describe("Preferences.setCoreTweaks", () => {
       });
 
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_CORETWEAKS);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(section?.findChild(ec.ECTagNames.EC_TAG_CORETW_VERBOSE)).to.not.be.undefined;
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_CORETW_MAX_CONN_PER_FIVE)).to.equal(8n);
-      expect(section?.childInt(ec.ECTagNames.EC_TAG_CORETW_SRV_KEEPALIVE_TIMEOUT)).to.equal(300000n);
+
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_CORETW_VERBOSE), undefined);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_CORETW_MAX_CONN_PER_FIVE), 8n);
+      assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_CORETW_SRV_KEEPALIVE_TIMEOUT), 300000n);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -1070,11 +1068,11 @@ describe("Preferences.listCategories", () => {
 
       const categories = await preferences.listCategories();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_PREFERENCES);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_PREFERENCES);
       const selectTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SELECT_PREFS);
-      expect(selectTag?.intValue).to.equal(BigInt(ec.ECPreferencesSelection.CATEGORIES));
-      expect(categories).to.have.lengthOf(2);
-      expect(categories[1]).to.deep.equal(new ec.Category(1, "Movies", "/dl/movies", "c", 255, 2));
+      assert.equal(selectTag?.intValue, BigInt(ec.ECPreferencesSelection.CATEGORIES));
+      assert.equal(categories.length, 2);
+      assert.deepEqual(categories[1], new ec.Category(1, "Movies", "/dl/movies", "c", 255, 2));
    });
 
    it("returns an empty array when the daemon omits the section (only the default category exists)", async () => {
@@ -1084,7 +1082,7 @@ describe("Preferences.listCategories", () => {
 
       const categories = await preferences.listCategories();
 
-      expect(categories).to.deep.equal([]);
+      assert.deepEqual(categories, []);
    });
 });
 
@@ -1099,7 +1097,7 @@ describe("Preferences URL fields", () => {
          await expectRejection(preferences.setSecurity({ ...securityPrefsFixture(), ipFilterUpdateUrl: url }), /Invalid URL/);
       }
 
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("setServers rejects a non-http(s) updateUrl without sending a request", async () => {
@@ -1110,7 +1108,7 @@ describe("Preferences URL fields", () => {
          await expectRejection(preferences.setServers({ ...serversPrefsFixture(), updateUrl: url }), /Invalid URL/);
       }
 
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("setKademlia rejects a non-http(s) nodesUpdateUrl without sending a request", async () => {
@@ -1121,7 +1119,7 @@ describe("Preferences URL fields", () => {
          await expectRejection(preferences.setKademlia({ nodesUpdateUrl: url }), /Invalid URL/);
       }
 
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("setIP2Country rejects a non-http(s) customUrl without sending a request", async () => {
@@ -1132,6 +1130,6 @@ describe("Preferences URL fields", () => {
          await expectRejection(preferences.setIP2Country({ ...ip2CountryPrefsFixture(), customUrl: url }), /Invalid URL/);
       }
 
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 });

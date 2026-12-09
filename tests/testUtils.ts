@@ -1,4 +1,4 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
 import * as ec from "../src/index.js";
 
 /**
@@ -61,10 +61,10 @@ export async function expectRejection(promise: Promise<unknown>, matcher: RegExp
    try {
       await promise;
    } catch (error) {
-      expect((error as Error).message).to.match(typeof matcher === "string" ? new RegExp(matcher) : matcher);
+      assert.match((error as Error).message, typeof matcher === "string" ? new RegExp(matcher) : matcher);
       return;
    }
-   expect.fail("Expected the promise to reject, but it resolved.");
+   assert.fail("Expected the promise to reject, but it resolved.");
 }
 
 /**

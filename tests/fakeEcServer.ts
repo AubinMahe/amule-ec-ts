@@ -1,7 +1,7 @@
 import * as net from "node:net";
 import * as zlib from "node:zlib";
 import * as crypto from "node:crypto";
-import { expect } from "chai";
+import assert from "node:assert/strict";
 import * as ec from "../src/index.js";
 import * as srp from "../src/ECSRP.js";
 import * as aead from "../src/ECAEADCipher.js";
@@ -203,7 +203,7 @@ export async function acceptModernSRPAuthentication(
    options?: { cipherId?: aead.ECAEADCipherId },
 ): Promise<{ authRequest: ec.ECPacket; cipherId: aead.ECAEADCipherId }> {
    const authRequest = await peer.readPacket();
-   expect(authRequest.opcode).to.equal(ec.ECOpcode.EC_OP_AUTH_REQ);
+   assert.equal(authRequest.opcode, ec.ECOpcode.EC_OP_AUTH_REQ);
 
    const srpATag = authRequest.find(ec.ECTagNames.EC_TAG_SRP_A);
    const clientPubTag = authRequest.find(ec.ECTagNames.EC_TAG_AEAD_CLIENT_PUBKEY);
@@ -277,12 +277,12 @@ export async function acceptModernSRPAuthentication(
 
    // Next packet from client is sealed AUTH_PASSWD
    const authPasswd = await peer.readPacket();
-   expect(authPasswd.opcode).to.equal(ec.ECOpcode.EC_OP_AUTH_PASSWD);
+   assert.equal(authPasswd.opcode, ec.ECOpcode.EC_OP_AUTH_PASSWD);
    const clientM1 = authPasswd.find(ec.ECTagNames.EC_TAG_SRP_M1)?.bytesValue;
    if (!clientM1) {
       throw new Error("Missing client M1 proof tag");
    }
-   expect(crypto.timingSafeEqual(Buffer.from(clientM1), expectedM1)).to.equal(true);
+   assert.equal(crypto.timingSafeEqual(Buffer.from(clientM1), expectedM1), true);
 
    // Reply with sealed AUTH_OK carrying M2
    const authOk = new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_OK)

@@ -1,10 +1,12 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
+import type { ECConnection } from "./ECConnection.js";
 import { ECPacket } from "./ECPacket.js";
 import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
-import { ECTag, ECUInt32Tag, ECUInt64Tag, ECStringTag, ECHash16Tag, ECCustomTag } from "./ECTags.js";
-import { FileComment, parseFileComments, parseKadCommentSearching, MediaMetadata, parseMediaMetadata } from "./SharedFiles.js";
+import type { ECTag } from "./ECTags.js";
+import { ECUInt32Tag, ECUInt64Tag, ECStringTag, ECHash16Tag, ECCustomTag } from "./ECTags.js";
+import type { FileComment, MediaMetadata } from "./SharedFiles.js";
+import { parseFileComments, parseKadCommentSearching, parseMediaMetadata } from "./SharedFiles.js";
 
 const debug = debuglog("amule-ec:search");
 

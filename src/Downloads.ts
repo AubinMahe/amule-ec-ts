@@ -1,15 +1,19 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
+import type { ECConnection } from "./ECConnection.js";
 import { ECEngine } from "./ECEngine.js";
-import { ECFetchable } from "./ECFetchable.js";
+import type { ECFetchable } from "./ECFetchable.js";
 import { ECPacket } from "./ECPacket.js";
 import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
-import { ECTag, ECUInt8Tag, ECUInt32Tag, ECHash16Tag, ECStringTag } from "./ECTags.js";
-import { FileComment, parseFileComments, parseKadCommentSearching, MediaMetadata, parseMediaMetadata } from "./SharedFiles.js";
-import { SourceName, mergeSourceNames, resolveSourceNames, forgetSourceNames } from "./PartFileSourceNames.js";
-import { ByteRange, resolveGaps, resolveRequestedRanges, resolvePartAvailability, forgetPartFileStatus } from "./PartFileStatus.js";
+import type { ECTag } from "./ECTags.js";
+import { ECUInt8Tag, ECUInt32Tag, ECHash16Tag, ECStringTag } from "./ECTags.js";
+import type { FileComment, MediaMetadata } from "./SharedFiles.js";
+import { parseFileComments, parseKadCommentSearching, parseMediaMetadata } from "./SharedFiles.js";
+import type { SourceName } from "./PartFileSourceNames.js";
+import { mergeSourceNames, resolveSourceNames, forgetSourceNames } from "./PartFileSourceNames.js";
+import type { ByteRange } from "./PartFileStatus.js";
+import { resolveGaps, resolveRequestedRanges, resolvePartAvailability, forgetPartFileStatus } from "./PartFileStatus.js";
 
 export type { SourceName } from "./PartFileSourceNames.js";
 export type { ByteRange } from "./PartFileStatus.js";

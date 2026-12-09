@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as srp from "../src/ECSRP.js";
 
 describe("ECSRP math and official vectors", () => {
@@ -18,19 +19,19 @@ describe("ECSRP math and official vectors", () => {
 
    it("computes the expected k multiplier", () => {
       const kHex = srp.SRP_K.toString(16);
-      expect(kHex).to.equal("81f4874fa543a371b49a670402fda59ecfab53a1b850fc42e1c357cc846111e");
+      assert.equal(kHex, "81f4874fa543a371b49a670402fda59ecfab53a1b850fc42e1c357cc846111e");
    });
 
    it("derives the expected secret exponent x via scrypt", () => {
       const digestRaw = Buffer.from(digestHex, "hex");
       const x = srp.deriveSRPX(digestRaw, salt);
-      expect(x.toString(16)).to.equal(expectedXHex);
+      assert.equal(x.toString(16), expectedXHex);
    });
 
    it("matches the official aMule SRP v1 vectors for A, B, M1, and M2", () => {
       const client = new srp.ECSRPClient(a);
-      expect(client.a).to.equal(a);
-      expect(client.clientA).to.equal(srp.modPow(srp.SRP_G, a, srp.SRP_N));
+      assert.equal(client.a, a);
+      assert.equal(client.clientA, srp.modPow(srp.SRP_G, a, srp.SRP_N));
 
       // Server computes v and B
       const digestRaw = Buffer.from(digestHex, "hex");
@@ -47,37 +48,37 @@ describe("ECSRP math and official vectors", () => {
          credential: 0,
       });
 
-      expect(m1.toString("hex")).to.equal(expectedM1Hex);
+      assert.equal(m1.toString("hex"), expectedM1Hex);
 
       const serverM2 = Buffer.from(expectedM2Hex, "hex");
-      expect(verifyServerProof(serverM2)).to.equal(true);
+      assert.equal(verifyServerProof(serverM2), true);
 
       const tamperedM2 = Buffer.from(serverM2);
       tamperedM2[0] = (tamperedM2[0] ?? 0) ^ 0x01;
-      expect(verifyServerProof(tamperedM2)).to.equal(false);
+      assert.equal(verifyServerProof(tamperedM2), false);
    });
 
    it("rejects an invalid server B outside (0, N)", () => {
       const client = new srp.ECSRPClient(a);
       const zeroB = Buffer.alloc(384);
 
-      expect(() => {
+      assert.throws(() => {
          client.completeHandshake({
             serverB: zeroB,
             salt,
             passwordHashHex: digestHex,
             transcript,
          });
-      }).to.throw("Invalid server SRP B value");
+      }, /Invalid server SRP B value/);
 
       const invalidLengthB = Buffer.alloc(383);
-      expect(() => {
+      assert.throws(() => {
          client.completeHandshake({
             serverB: invalidLengthB,
             salt,
             passwordHashHex: digestHex,
             transcript,
          });
-      }).to.throw("Invalid server SRP B width");
+      }, /Invalid server SRP B width/);
    });
 });

@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as aead from "../src/ECAEADCipher.js";
 import { ECFlag } from "../src/ECFlags.js";
 
@@ -13,7 +14,7 @@ describe("ECAEADCipher and session sealing", () => {
 
       const clientShared = aead.computeX25519SharedSecret(clientKeys.privateKey, serverKeys.rawPublicKey);
       const serverShared = aead.computeX25519SharedSecret(serverKeys.privateKey, clientKeys.rawPublicKey);
-      expect(clientShared.equals(serverShared)).to.equal(true);
+      assert.equal(clientShared.equals(serverShared), true);
 
       const clientNonce = crypto.randomBytes(32);
       const serverNonce = crypto.randomBytes(32);
@@ -60,15 +61,15 @@ describe("ECAEADCipher and session sealing", () => {
 
             // Client -> Server
             const sealedByClient = clientSession.sealBody(plaintext);
-            expect(sealedByClient).to.have.lengthOf(plaintext.length + 16);
+            assert.equal(sealedByClient.length, plaintext.length + 16);
             const unsealedByServer = serverSession.unsealBody(sealedByClient);
-            expect(unsealedByServer.equals(plaintext)).to.equal(true);
+            assert.equal(unsealedByServer.equals(plaintext), true);
 
             // Server -> Client
             const replyPlaintext = Buffer.from("Server response payload 67890");
             const sealedByServer = serverSession.sealBody(replyPlaintext);
             const unsealedByClient = clientSession.unsealBody(sealedByServer);
-            expect(unsealedByClient.equals(replyPlaintext)).to.equal(true);
+            assert.equal(unsealedByClient.equals(replyPlaintext), true);
          });
 
          it("seals and unseals full EC frames (header + body) and sets ECFlag.ENCRYPTED", () => {
@@ -83,12 +84,12 @@ describe("ECAEADCipher and session sealing", () => {
             const sealedFlags = sealedPacket.readUInt32BE(0);
             const sealedLength = sealedPacket.readUInt32BE(4);
 
-            expect(sealedFlags & ECFlag.ENCRYPTED).to.equal(ECFlag.ENCRYPTED);
-            expect(sealedLength).to.equal(body.length + 16);
+            assert.equal(sealedFlags & ECFlag.ENCRYPTED, ECFlag.ENCRYPTED);
+            assert.equal(sealedLength, body.length + 16);
 
             const { clearFlags, body: decryptedBody } = serverSession.unsealPacket(sealedFlags, sealedPacket.subarray(8));
-            expect(clearFlags).to.equal(ECFlag.PROTOCOL_MARKER | ECFlag.ZLIB);
-            expect(decryptedBody.equals(body)).to.equal(true);
+            assert.equal(clearFlags, ECFlag.PROTOCOL_MARKER | ECFlag.ZLIB);
+            assert.equal(decryptedBody.equals(body), true);
          });
 
          it("increments counters and handles sequential packet streams", () => {
@@ -97,7 +98,7 @@ describe("ECAEADCipher and session sealing", () => {
                const msg = Buffer.from(`Message sequence number ${i}`);
                const sealed = clientSession.sealBody(msg);
                const unsealed = serverSession.unsealBody(sealed);
-               expect(unsealed.equals(msg)).to.equal(true);
+               assert.equal(unsealed.equals(msg), true);
             }
          });
 
@@ -109,9 +110,9 @@ describe("ECAEADCipher and session sealing", () => {
             // Tamper with one byte of ciphertext
             sealed[0] = (sealed[0] ?? 0) ^ 0x42;
 
-            expect(() => {
+            assert.throws(() => {
                serverSession.unsealBody(sealed);
-            }).to.throw(/unable to authenticate data|bad decrypt/i);
+            }, /unable to authenticate data|bad decrypt/i);
          });
       });
    }

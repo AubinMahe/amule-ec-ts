@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 import { formatSpeed } from "../format.js";
 
 export function printUploadClient(client: ec.UploadClient): void {

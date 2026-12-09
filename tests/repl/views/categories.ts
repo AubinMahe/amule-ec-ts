@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 
 export function printCategories(categories: readonly ec.Category[]): void {
    if (categories.length === 0) {

@@ -1,6 +1,6 @@
 import { debuglog } from "node:util";
 import { ECTagType } from "./ECTagType.js";
-import { ECCapabilities } from "./ECCapabilities.js";
+import type { ECCapabilities } from "./ECCapabilities.js";
 import { ECTagNames } from "./ECTagNames.js";
 
 const debug = debuglog("amule-ec:tags");

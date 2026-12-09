@@ -1,6 +1,6 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
-import { ECTag } from "./ECTags.js";
+import type { ECConnection } from "./ECConnection.js";
+import type { ECTag } from "./ECTags.js";
 import { ECTagNames } from "./ECTagNames.js";
 
 const debug = debuglog("amule-ec:partfile-status");

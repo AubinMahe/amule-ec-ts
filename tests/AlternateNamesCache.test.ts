@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -21,18 +22,19 @@ describe("AlternateNamesCache", () => {
 
    it("get() reads empty before anything is loaded/added", () => {
       const cache = new ec.AlternateNamesCache(file);
-      expect(cache.get("Movie.mkv")).to.deep.equal([]);
+      assert.deepEqual(cache.get("Movie.mkv"), []);
    });
 
    it("add() merges and dedups, excluding the name itself", async () => {
       const cache = new ec.AlternateNamesCache(file);
       await cache.add("Movie.mkv", ["Movie.avi", "Movie.mkv", "Movie.avi", "Movie.release.mkv"]);
-      expect(
+      assert.deepEqual(
          cache
             .get("Movie.mkv")
             .slice()
             .sort((a, b) => a.localeCompare(b)),
-      ).to.deep.equal(["Movie.avi", "Movie.release.mkv"]);
+         ["Movie.avi", "Movie.release.mkv"],
+      );
    });
 
    it("add() with an empty list is a no-op - no file is created", async () => {
@@ -42,7 +44,7 @@ describe("AlternateNamesCache", () => {
          () => true,
          () => false,
       );
-      expect(exists).to.equal(false);
+      assert.equal(exists, false);
    });
 
    it("persists across instances pointing at the same path", async () => {
@@ -51,14 +53,14 @@ describe("AlternateNamesCache", () => {
 
       const second = new ec.AlternateNamesCache(file);
       await second.init(Number.MAX_SAFE_INTEGER); // load without purging - see init()'s doc
-      expect(second.get("Movie.mkv")).to.deep.equal(["Movie.avi"]);
+      assert.deepEqual(second.get("Movie.mkv"), ["Movie.avi"]);
    });
 
    it("remove() drops the entry; a no-op, no throw, if the name isn't cached", async () => {
       const cache = new ec.AlternateNamesCache(file);
       await cache.add("Movie.mkv", ["Movie.avi"]);
       await cache.remove("Movie.mkv");
-      expect(cache.get("Movie.mkv")).to.deep.equal([]);
+      assert.deepEqual(cache.get("Movie.mkv"), []);
 
       await cache.remove("Never.mkv");
    });
@@ -66,7 +68,7 @@ describe("AlternateNamesCache", () => {
    it("init() on a file that doesn't exist yet starts empty, not an error", async () => {
       const cache = new ec.AlternateNamesCache(file);
       await cache.init(1_000);
-      expect(cache.get("Anything.mkv")).to.deep.equal([]);
+      assert.deepEqual(cache.get("Anything.mkv"), []);
    });
 
    it("init() purges entries not touched within maxAgeMs, keeps the rest", async () => {
@@ -85,8 +87,8 @@ describe("AlternateNamesCache", () => {
       const cache = new ec.AlternateNamesCache(file);
       await cache.init(50_000); // 50s max age: "old" (100s ago) is purged, "recent" survives
 
-      expect(cache.get("Old.mkv")).to.deep.equal([]);
-      expect(cache.get("Recent.mkv")).to.deep.equal(["recent-alt.mkv"]);
+      assert.deepEqual(cache.get("Old.mkv"), []);
+      assert.deepEqual(cache.get("Recent.mkv"), ["recent-alt.mkv"]);
    });
 
    it("flush() waits for a fire-and-forget add() issued just before it", async () => {
@@ -94,7 +96,7 @@ describe("AlternateNamesCache", () => {
       // Not awaited - mirrors Downloads.ts's cacheAltNamesIfEligible(), a fire-and-forget populate.
       void cache.add("Movie.mkv", ["Movie.avi"]);
       await cache.flush();
-      expect(cache.get("Movie.mkv")).to.deep.equal(["Movie.avi"]);
+      assert.deepEqual(cache.get("Movie.mkv"), ["Movie.avi"]);
    });
 
    it("serializes concurrent add() calls onto the same file without losing data", async () => {
@@ -104,24 +106,26 @@ describe("AlternateNamesCache", () => {
          cache.add("Movie.mkv", ["Alt2.mkv"]),
          cache.add("OtherFile.mkv", ["OtherAlt.mkv"]),
       ]);
-      expect(
+      assert.deepEqual(
          cache
             .get("Movie.mkv")
             .slice()
             .sort((a, b) => a.localeCompare(b)),
-      ).to.deep.equal(["Alt1.mkv", "Alt2.mkv"]);
-      expect(cache.get("OtherFile.mkv")).to.deep.equal(["OtherAlt.mkv"]);
+         ["Alt1.mkv", "Alt2.mkv"],
+      );
+      assert.deepEqual(cache.get("OtherFile.mkv"), ["OtherAlt.mkv"]);
 
       // A fresh instance reloading from disk sees the same result - proves it was actually
       // persisted.
       const reloaded = new ec.AlternateNamesCache(file);
       await reloaded.init(Number.MAX_SAFE_INTEGER);
-      expect(
+      assert.deepEqual(
          reloaded
             .get("Movie.mkv")
             .slice()
             .sort((a, b) => a.localeCompare(b)),
-      ).to.deep.equal(["Alt1.mkv", "Alt2.mkv"]);
+         ["Alt1.mkv", "Alt2.mkv"],
+      );
    });
 
    it("persists with mode 0o600, and no temporary file is left behind", async () => {
@@ -129,28 +133,28 @@ describe("AlternateNamesCache", () => {
       await cache.add("Movie.mkv", ["Movie.avi"]);
 
       const stats = await fs.stat(file);
-      expect(stats.mode & 0o777).to.equal(0o600);
+      assert.equal(stats.mode & 0o777, 0o600);
       const siblings = await fs.readdir(path.dirname(file));
-      expect(siblings).to.deep.equal([path.basename(file)]);
+      assert.deepEqual(siblings, [path.basename(file)]);
    });
 
    it("refuses a name past maxNameLength outright - no entry, no file", async () => {
       const cache = new ec.AlternateNamesCache(file, undefined, undefined, 10);
       await cache.add("A".repeat(20), ["short"]);
 
-      expect(cache.get("A".repeat(20))).to.deep.equal([]);
+      assert.deepEqual(cache.get("A".repeat(20)), []);
       const exists = await fs.access(file).then(
          () => true,
          () => false,
       );
-      expect(exists).to.equal(false);
+      assert.equal(exists, false);
    });
 
    it("drops an individual alt name past maxNameLength, keeping the others", async () => {
       const cache = new ec.AlternateNamesCache(file, undefined, undefined, 10);
       await cache.add("Movie.mkv", ["short", "way-too-long-a-name.mkv"]);
 
-      expect(cache.get("Movie.mkv")).to.deep.equal(["short"]);
+      assert.deepEqual(cache.get("Movie.mkv"), ["short"]);
    });
 
    it("caps the number of names per entry, keeping the ones already known", async () => {
@@ -158,12 +162,13 @@ describe("AlternateNamesCache", () => {
       await cache.add("Movie.mkv", ["Alt1.mkv", "Alt2.mkv", "Alt3.mkv"]);
       await cache.add("Movie.mkv", ["Alt4.mkv"]);
 
-      expect(
+      assert.deepEqual(
          cache
             .get("Movie.mkv")
             .slice()
             .sort((a, b) => a.localeCompare(b)),
-      ).to.deep.equal(["Alt1.mkv", "Alt2.mkv"]);
+         ["Alt1.mkv", "Alt2.mkv"],
+      );
    });
 
    it("evicts the least-recently-updated entry to make room for a new one past maxEntries", async () => {
@@ -182,9 +187,9 @@ describe("AlternateNamesCache", () => {
       const cache = new ec.AlternateNamesCache(file, 2);
       await cache.add("Brand-new.mkv", ["brand-new-alt.mkv"]);
 
-      expect(cache.get("Older.mkv")).to.deep.equal([]);
-      expect(cache.get("Newer.mkv")).to.deep.equal(["newer-alt.mkv"]);
-      expect(cache.get("Brand-new.mkv")).to.deep.equal(["brand-new-alt.mkv"]);
+      assert.deepEqual(cache.get("Older.mkv"), []);
+      assert.deepEqual(cache.get("Newer.mkv"), ["newer-alt.mkv"]);
+      assert.deepEqual(cache.get("Brand-new.mkv"), ["brand-new-alt.mkv"]);
    });
 
    it("does not evict anything when updating an already-known entry, even past maxEntries", async () => {
@@ -192,12 +197,13 @@ describe("AlternateNamesCache", () => {
       await cache.add("Movie.mkv", ["Alt1.mkv"]);
       await cache.add("Movie.mkv", ["Alt2.mkv"]);
 
-      expect(
+      assert.deepEqual(
          cache
             .get("Movie.mkv")
             .slice()
             .sort((a, b) => a.localeCompare(b)),
-      ).to.deep.equal(["Alt1.mkv", "Alt2.mkv"]);
+         ["Alt1.mkv", "Alt2.mkv"],
+      );
    });
 
    it("treats a file that fails to parse as JSON as empty, backing it up to <path>.corrupt", async () => {
@@ -207,8 +213,8 @@ describe("AlternateNamesCache", () => {
       const cache = new ec.AlternateNamesCache(file);
       await cache.init(Number.MAX_SAFE_INTEGER);
 
-      expect(cache.get("Anything.mkv")).to.deep.equal([]);
-      expect(await fs.readFile(`${file}.corrupt`, "utf8")).to.equal("{ not valid json");
+      assert.deepEqual(cache.get("Anything.mkv"), []);
+      assert.equal(await fs.readFile(`${file}.corrupt`, "utf8"), "{ not valid json");
    });
 
    it("treats a file whose top level isn't an object as empty, backing it up too", async () => {
@@ -218,9 +224,9 @@ describe("AlternateNamesCache", () => {
       const cache = new ec.AlternateNamesCache(file);
       await cache.init(Number.MAX_SAFE_INTEGER);
 
-      expect(cache.get("Anything.mkv")).to.deep.equal([]);
+      assert.deepEqual(cache.get("Anything.mkv"), []);
       const backedUp = JSON.parse(await fs.readFile(`${file}.corrupt`, "utf8")) as unknown;
-      expect(backedUp).to.deep.equal(["not", "an", "object"]);
+      assert.deepEqual(backedUp, ["not", "an", "object"]);
    });
 
    it("drops only the malformed entries of an otherwise well-formed file, without backing anything up", async () => {
@@ -239,14 +245,14 @@ describe("AlternateNamesCache", () => {
       const cache = new ec.AlternateNamesCache(file);
       await cache.init(Number.MAX_SAFE_INTEGER);
 
-      expect(cache.get("Good.mkv")).to.deep.equal(["good-alt.mkv"]);
-      expect(cache.get("BadNames.mkv")).to.deep.equal([]);
-      expect(cache.get("BadDate.mkv")).to.deep.equal([]);
-      expect(cache.get("NotAnObject.mkv")).to.deep.equal([]);
+      assert.deepEqual(cache.get("Good.mkv"), ["good-alt.mkv"]);
+      assert.deepEqual(cache.get("BadNames.mkv"), []);
+      assert.deepEqual(cache.get("BadDate.mkv"), []);
+      assert.deepEqual(cache.get("NotAnObject.mkv"), []);
       const exists = await fs.access(`${file}.corrupt`).then(
          () => true,
          () => false,
       );
-      expect(exists).to.equal(false);
+      assert.equal(exists, false);
    });
 });

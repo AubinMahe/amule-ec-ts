@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 
 /**
  * Top-level connect/disconnect (network-wide - tries both ed2k/Kad) plus

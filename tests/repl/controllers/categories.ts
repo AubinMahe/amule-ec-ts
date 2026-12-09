@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 
 /**
  * Download-category CRUD (EC_OP_CREATE/UPDATE/DELETE_CATEGORY) - listing lives on

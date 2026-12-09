@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -17,12 +18,12 @@ describe("StatsTree.fetch", () => {
 
       await statsTree.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_STATSTREE);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_STATSTREE);
       const cappingTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STATTREE_CAPPING);
-      expect(cappingTag?.intValue).to.equal(0n);
-      expect(statsTree.root?.label).to.equal("Statistics");
-      expect(statsTree.root?.nodeId).to.equal(1n);
-      expect(statsTree.root?.key).to.equal("statistics");
+      assert.equal(cappingTag?.intValue, 0n);
+      assert.equal(statsTree.root?.label, "Statistics");
+      assert.equal(statsTree.root?.nodeId, 1n);
+      assert.equal(statsTree.root?.key, "statistics");
    });
 
    it("sends a custom EC_TAG_STATTREE_CAPPING when given", async () => {
@@ -33,7 +34,7 @@ describe("StatsTree.fetch", () => {
       await statsTree.fetch(25);
 
       const cappingTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STATTREE_CAPPING);
-      expect(cappingTag?.intValue).to.equal(25n);
+      assert.equal(cappingTag?.intValue, 25n);
    });
 
    it("leaves root undefined when the reply carries no EC_TAG_STATTREE_NODE", async () => {
@@ -43,8 +44,7 @@ describe("StatsTree.fetch", () => {
 
       await statsTree.fetch();
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(statsTree.root).to.be.undefined;
+      assert.equal(statsTree.root, undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -72,9 +72,9 @@ describe("StatsTree.fetch", () => {
 
       await statsTree.fetch();
 
-      expect(statsTree.root?.children).to.have.lengthOf(1);
-      expect(statsTree.root?.children[0]?.label).to.equal("Transfer");
-      expect(statsTree.root?.children[0]?.key).to.equal("transfer");
+      assert.equal(statsTree.root?.children.length, 1);
+      assert.equal(statsTree.root?.children[0]?.label, "Transfer");
+      assert.equal(statsTree.root?.children[0]?.key, "transfer");
    });
 
    it("findByKey searches this node and its descendants depth-first", async () => {
@@ -92,10 +92,10 @@ describe("StatsTree.fetch", () => {
       fake.queueReply(reply);
       await statsTree.fetch();
 
-      expect(statsTree.root?.findByKey("uploads")?.label).to.equal("Uploads");
-      expect(statsTree.root?.findByKey("statistics")?.label).to.equal("Statistics");
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(statsTree.root?.findByKey("nope")).to.be.undefined;
+      assert.equal(statsTree.root?.findByKey("uploads")?.label, "Uploads");
+      assert.equal(statsTree.root?.findByKey("statistics")?.label, "Statistics");
+
+      assert.equal(statsTree.root?.findByKey("nope"), undefined);
    });
 
    it("parses a plain integer value with no EC_TAG_STAT_VALUE_TYPE as type=undefined", async () => {
@@ -111,8 +111,8 @@ describe("StatsTree.fetch", () => {
 
       await statsTree.fetch();
 
-      expect(statsTree.root?.values).to.have.lengthOf(1);
-      expect(statsTree.root?.values[0]).to.deep.include({
+      assert.equal(statsTree.root?.values.length, 1);
+      assert.partialDeepStrictEqual(statsTree.root?.values[0], {
          type: undefined,
          intValue: 42n,
       });
@@ -133,7 +133,7 @@ describe("StatsTree.fetch", () => {
 
       await statsTree.fetch();
 
-      expect(statsTree.root?.values[0]).to.deep.include({
+      assert.partialDeepStrictEqual(statsTree.root?.values[0], {
          type: ec.ECStatValueType.BYTES,
          intValue: 123456n,
       });
@@ -158,8 +158,8 @@ describe("StatsTree.fetch", () => {
       await statsTree.fetch();
 
       const value = statsTree.root?.values[0];
-      expect(value?.intValue).to.equal(100n);
-      expect(value?.companion?.intValue).to.equal(5000n);
+      assert.equal(value?.intValue, 100n);
+      assert.equal(value?.companion?.intValue, 5000n);
    });
 
    it("decodes a locale-independent enumToken sentinel and a ratio/ratioTotal pair", async () => {
@@ -180,12 +180,12 @@ describe("StatsTree.fetch", () => {
 
       await statsTree.fetch();
 
-      expect(statsTree.root?.values[0]).to.deep.include({
+      assert.partialDeepStrictEqual(statsTree.root?.values[0], {
          stringValue: "Not available",
          enumToken: "not_available",
       });
-      expect(statsTree.root?.ratio).to.equal(1.5);
-      expect(statsTree.root?.ratioTotal).to.equal(2.5);
+      assert.equal(statsTree.root?.ratio, 1.5);
+      assert.equal(statsTree.root?.ratioTotal, 2.5);
    });
 
    it("parses two sibling values (CStatTreeItemTotalClients' shape)", async () => {
@@ -202,7 +202,10 @@ describe("StatsTree.fetch", () => {
 
       await statsTree.fetch();
 
-      expect(statsTree.root?.values).to.have.lengthOf(2);
-      expect(statsTree.root?.values.map((v) => v.intValue)).to.deep.equal([10n, 7n]);
+      assert.equal(statsTree.root?.values.length, 2);
+      assert.deepEqual(
+         statsTree.root?.values.map((v) => v.intValue),
+         [10n, 7n],
+      );
    });
 });

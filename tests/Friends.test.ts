@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection, hexHash } from "./testUtils.js";
 
@@ -10,11 +11,11 @@ describe("Friends.addByEcid", () => {
 
       await friends.addByEcid(7n);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_FRIEND);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_FRIEND);
       const addTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND_ADD);
-      expect(addTag).to.be.instanceOf(ec.ECCustomTag);
+      assert.ok(addTag instanceof ec.ECCustomTag);
       const clientTag = addTag?.findChild(ec.ECTagNames.EC_TAG_CLIENT);
-      expect(clientTag?.intValue).to.equal(7n);
+      assert.equal(clientTag?.intValue, 7n);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (e.g. the ECID isn't a connected client)", async () => {
@@ -44,17 +45,17 @@ describe("Friends.addByHash", () => {
 
       await friends.addByHash(hexHash("a"), "192.0.2.1", 4662, "Alice");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_FRIEND);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_FRIEND);
       const addTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND_ADD);
       const hashTag = addTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND_HASH);
-      expect(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((hashTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
       const ipTag = addTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND_IP);
-      expect(ipTag?.intValue).to.equal(0x010200c0n);
+      assert.equal(ipTag?.intValue, 0x010200c0n);
       const portTag = addTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND_PORT);
-      expect(portTag).to.be.instanceOf(ec.ECUInt32Tag);
-      expect(portTag?.intValue).to.equal(4662n);
+      assert.ok(portTag instanceof ec.ECUInt32Tag);
+      assert.equal(portTag?.intValue, 4662n);
       const nameTag = addTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND_NAME);
-      expect((nameTag as ec.ECStringTag).value).to.equal("Alice");
+      assert.equal((nameTag as ec.ECStringTag).value, "Alice");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -74,10 +75,10 @@ describe("Friends.remove", () => {
 
       await friends.remove(7n);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_FRIEND);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_FRIEND);
       const removeTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND_REMOVE);
-      expect(removeTag).to.be.instanceOf(ec.ECCustomTag);
-      expect(removeTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND)?.intValue).to.equal(7n);
+      assert.ok(removeTag instanceof ec.ECCustomTag);
+      assert.equal(removeTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND)?.intValue, 7n);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -97,10 +98,10 @@ describe("Friends.setFriendSlot", () => {
 
       await friends.setFriendSlot(7n, true);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_FRIEND);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_FRIEND);
       const slotTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND_FRIENDSLOT);
-      expect(slotTag?.intValue).to.equal(1n);
-      expect(slotTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND)?.intValue).to.equal(7n);
+      assert.equal(slotTag?.intValue, 1n);
+      assert.equal(slotTag?.findChild(ec.ECTagNames.EC_TAG_FRIEND)?.intValue, 7n);
    });
 
    it("sends 0 when disabling", async () => {
@@ -111,7 +112,7 @@ describe("Friends.setFriendSlot", () => {
       await friends.setFriendSlot(7n, false);
 
       const slotTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND_FRIENDSLOT);
-      expect(slotTag?.intValue).to.equal(0n);
+      assert.equal(slotTag?.intValue, 0n);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (e.g. the ECID isn't a known friend)", async () => {
@@ -139,7 +140,7 @@ describe("Friends.browseSharedFiles", () => {
       const friends = new ec.Friends(fake.connection);
 
       await expectRejection(friends.browseSharedFiles(7n), /EC_TAG_CAN_MULTI_SEARCH/);
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("sends a bare EC_TAG_FRIEND_SHARED with an EC_TAG_CLIENT child and returns a SearchSession on EC_OP_STRINGS", async () => {
@@ -152,12 +153,12 @@ describe("Friends.browseSharedFiles", () => {
 
       const session = await friends.browseSharedFiles(7n);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_FRIEND);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_FRIEND);
       const sharedTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND_SHARED);
-      expect(sharedTag).to.be.instanceOf(ec.ECCustomTag);
-      expect(sharedTag?.findChild(ec.ECTagNames.EC_TAG_CLIENT)?.intValue).to.equal(7n);
-      expect(session).to.be.instanceOf(ec.SearchSession);
-      expect(session.id).to.equal(42n);
+      assert.ok(sharedTag instanceof ec.ECCustomTag);
+      assert.equal(sharedTag?.findChild(ec.ECTagNames.EC_TAG_CLIENT)?.intValue, 7n);
+      assert.ok(session instanceof ec.SearchSession);
+      assert.equal(session.id, 42n);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (e.g. the client disconnected first)", async () => {
