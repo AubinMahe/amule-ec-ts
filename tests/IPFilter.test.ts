@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -10,8 +11,8 @@ describe("IPFilter.reload", () => {
 
       await ipFilter.reload();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_IPFILTER_RELOAD);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_IPFILTER_RELOAD);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -31,9 +32,9 @@ describe("IPFilter.updateFromUrl", () => {
 
       await ipFilter.updateFromUrl("http://example.com/ipfilter.dat");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_IPFILTER_UPDATE);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_IPFILTER_UPDATE);
       const urlTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STRING);
-      expect((urlTag as ec.ECStringTag).value).to.equal("http://example.com/ipfilter.dat");
+      assert.equal((urlTag as ec.ECStringTag).value, "http://example.com/ipfilter.dat");
    });
 
    it("defaults to an empty string (daemon falls back to its configured URL) when omitted", async () => {
@@ -44,7 +45,7 @@ describe("IPFilter.updateFromUrl", () => {
       await ipFilter.updateFromUrl();
 
       const urlTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STRING);
-      expect((urlTag as ec.ECStringTag).value).to.equal("");
+      assert.equal((urlTag as ec.ECStringTag).value, "");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -69,7 +70,7 @@ describe("IPFilter.updateFromUrl", () => {
          await expectRejection(ipFilter.updateFromUrl(url), /Invalid URL/);
       }
 
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("accepts an https: URL", async () => {
@@ -79,6 +80,6 @@ describe("IPFilter.updateFromUrl", () => {
 
       await ipFilter.updateFromUrl("https://example.com/ipfilter.dat");
 
-      expect(fake.sent).to.have.lengthOf(1);
+      assert.equal(fake.sent.length, 1);
    });
 });

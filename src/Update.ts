@@ -1,14 +1,16 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
+import type { ECConnection } from "./ECConnection.js";
 import { ECPacket } from "./ECPacket.js";
 import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
-import { ECTag, ECUInt8Tag, ECHash16Tag } from "./ECTags.js";
+import type { ECTag } from "./ECTags.js";
+import { ECUInt8Tag, ECHash16Tag } from "./ECTags.js";
 import { SharedFile } from "./SharedFiles.js";
 import { DownloadFile } from "./Downloads.js";
-import { ServerPriority } from "./Servers.js";
-import { ClientModCapabilities, parseClientModCapabilities } from "./Uploads.js";
+import type { ServerPriority } from "./Servers.js";
+import type { ClientModCapabilities } from "./Uploads.js";
+import { parseClientModCapabilities } from "./Uploads.js";
 
 const debug = debuglog("amule-ec:update");
 

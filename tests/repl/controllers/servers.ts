@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 import { SERVER_PRIORITY_NAMES } from "../help.js";
 import { printServers } from "../views/servers.js";
 

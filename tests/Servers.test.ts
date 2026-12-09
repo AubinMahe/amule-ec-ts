@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -59,15 +60,14 @@ function serverTag(
 describe("ServerInfo.fromTag", () => {
    it("reads ip/port from own data and name from EC_TAG_SERVER_NAME", () => {
       const info = ec.ServerInfo.fromTag(serverTag([192, 0, 2, 1], 4712, { name: "eMule Security" }));
-      expect(info?.ip).to.equal("192.0.2.1");
-      expect(info?.port).to.equal(4712);
-      expect(info?.name).to.equal("eMule Security");
-      expect(info?.ipPort).to.equal("192.0.2.1:4712");
+      assert.equal(info?.ip, "192.0.2.1");
+      assert.equal(info?.port, 4712);
+      assert.equal(info?.name, "eMule Security");
+      assert.equal(info?.ipPort, "192.0.2.1:4712");
    });
 
    it("returns undefined for a tag that isn't an IPV4 tag", () => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(ec.ServerInfo.fromTag(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SERVER, 0))).to.be.undefined;
+      assert.equal(ec.ServerInfo.fromTag(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SERVER, 0)), undefined);
    });
 
    it("reads ping/users/usersMax/files from EC_DETAIL_FULL children when present", () => {
@@ -80,20 +80,19 @@ describe("ServerInfo.fromTag", () => {
             files: 5_000_000,
          }),
       );
-      expect(info?.ping).to.equal(42n);
-      expect(info?.users).to.equal(1234n);
-      expect(info?.usersMax).to.equal(9000n);
-      expect(info?.files).to.equal(5_000_000n);
+      assert.equal(info?.ping, 42n);
+      assert.equal(info?.users, 1234n);
+      assert.equal(info?.usersMax, 9000n);
+      assert.equal(info?.files, 5_000_000n);
    });
 
    it("leaves ping/users/usersMax/files undefined when the daemon omits them", () => {
       const info = ec.ServerInfo.fromTag(serverTag([192, 0, 2, 1], 4712, { name: "eMule Security" }));
-      /* eslint-disable @typescript-eslint/no-unused-expressions -- chai's getter-style assertion */
-      expect(info?.ping).to.be.undefined;
-      expect(info?.users).to.be.undefined;
-      expect(info?.usersMax).to.be.undefined;
-      expect(info?.files).to.be.undefined;
-      /* eslint-enable @typescript-eslint/no-unused-expressions */
+
+      assert.equal(info?.ping, undefined);
+      assert.equal(info?.users, undefined);
+      assert.equal(info?.usersMax, undefined);
+      assert.equal(info?.files, undefined);
    });
 
    it("reads priority/isStatic from EC_DETAIL_FULL children when present", () => {
@@ -104,19 +103,19 @@ describe("ServerInfo.fromTag", () => {
             isStatic: true,
          }),
       );
-      expect(info?.priority).to.equal(ec.ServerPriority.SRV_PR_HIGH);
-      expect(info?.isStatic).to.equal(true);
+      assert.equal(info?.priority, ec.ServerPriority.SRV_PR_HIGH);
+      assert.equal(info?.isStatic, true);
    });
 
    it("defaults priority/isStatic to SRV_PR_NORMAL/false when the daemon omits them (their own real default)", () => {
       const info = ec.ServerInfo.fromTag(serverTag([192, 0, 2, 1], 4712, { name: "eMule Security" }));
-      expect(info?.priority).to.equal(ec.ServerPriority.SRV_PR_NORMAL);
-      expect(info?.isStatic).to.equal(false);
+      assert.equal(info?.priority, ec.ServerPriority.SRV_PR_NORMAL);
+      assert.equal(info?.isStatic, false);
    });
 
    it("decodes isStatic as false (not undefined) when EC_TAG_SERVER_STATIC is present but zero", () => {
       const info = ec.ServerInfo.fromTag(serverTag([192, 0, 2, 1], 4712, { name: "eMule Security", isStatic: false }));
-      expect(info?.isStatic).to.equal(false);
+      assert.equal(info?.isStatic, false);
    });
 
    it("reads filesSoft/filesHard/tcpFlags/udpFlags from EC_DETAIL_FULL children when present", () => {
@@ -129,23 +128,23 @@ describe("ServerInfo.fromTag", () => {
             udpFlags: 0x02,
          }),
       );
-      expect(info?.filesSoft).to.equal(300n);
-      expect(info?.filesHard).to.equal(600n);
-      expect(info?.tcpFlags).to.equal(1n);
-      expect(info?.udpFlags).to.equal(2n);
+      assert.equal(info?.filesSoft, 300n);
+      assert.equal(info?.filesHard, 600n);
+      assert.equal(info?.tcpFlags, 1n);
+      assert.equal(info?.udpFlags, 2n);
    });
 
    it("defaults filesSoft/filesHard/tcpFlags/udpFlags to 0n when the daemon omits them (their own real default)", () => {
       const info = ec.ServerInfo.fromTag(serverTag([192, 0, 2, 1], 4712, { name: "eMule Security" }));
-      expect(info?.filesSoft).to.equal(0n);
-      expect(info?.filesHard).to.equal(0n);
-      expect(info?.tcpFlags).to.equal(0n);
-      expect(info?.udpFlags).to.equal(0n);
+      assert.equal(info?.filesSoft, 0n);
+      assert.equal(info?.filesHard, 0n);
+      assert.equal(info?.tcpFlags, 0n);
+      assert.equal(info?.udpFlags, 0n);
    });
 
    it('defaults name to "" when EC_TAG_SERVER_NAME is absent', () => {
       const info = ec.ServerInfo.fromTag(serverTag([192, 0, 2, 1], 4712, {}));
-      expect(info?.name).to.equal("");
+      assert.equal(info?.name, "");
    });
 });
 
@@ -163,18 +162,20 @@ describe("Servers.fetch", () => {
       await servers.fetch();
 
       const [request] = fake.sent;
-      expect(request?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_SERVER_LIST);
+      assert.equal(request?.opcode, ec.ECOpcode.EC_OP_GET_SERVER_LIST);
       const detailLevel = request?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL) as ec.ECUInt8Tag;
-      expect(detailLevel.value).to.equal(BigInt(ec.ECDetailLevel.EC_DETAIL_FULL));
-      expect(servers.servers).to.have.lengthOf(2);
-      expect(servers.servers.map((s) => s.name)).to.deep.equal(["eMule Security", "eMule Sunrise"]);
-      expect(servers.servers[0]?.ping).to.equal(42n);
-      expect(servers.servers[0]?.users).to.equal(1234n);
-      expect(servers.servers[0]?.usersMax).to.equal(9000n);
-      expect(servers.servers[0]?.files).to.equal(5_000_000n);
-      /* eslint-disable @typescript-eslint/no-unused-expressions -- chai's getter-style assertion */
-      expect(servers.servers[1]?.ping).to.be.undefined;
-      /* eslint-enable @typescript-eslint/no-unused-expressions */
+      assert.equal(detailLevel.value, BigInt(ec.ECDetailLevel.EC_DETAIL_FULL));
+      assert.equal(servers.servers.length, 2);
+      assert.deepEqual(
+         servers.servers.map((s) => s.name),
+         ["eMule Security", "eMule Sunrise"],
+      );
+      assert.equal(servers.servers[0]?.ping, 42n);
+      assert.equal(servers.servers[0]?.users, 1234n);
+      assert.equal(servers.servers[0]?.usersMax, 9000n);
+      assert.equal(servers.servers[0]?.files, 5_000_000n);
+
+      assert.equal(servers.servers[1]?.ping, undefined);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -194,10 +195,10 @@ describe("Servers.connect", () => {
 
       await servers.connect("192.0.2.1:4712");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_CONNECT);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SERVER_CONNECT);
       const tag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER) as ec.ECIPv4Tag;
-      expect(Array.from(tag.address)).to.deep.equal([192, 0, 2, 1]);
-      expect(tag.port).to.equal(4712);
+      assert.deepEqual(Array.from(tag.address), [192, 0, 2, 1]);
+      assert.equal(tag.port, 4712);
    });
 
    it("throws the daemon's reason when the server isn't found", async () => {
@@ -219,10 +220,10 @@ describe("Servers.remove", () => {
 
       await servers.remove("192.0.2.1:4712");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_REMOVE);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SERVER_REMOVE);
       const tag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER) as ec.ECIPv4Tag;
-      expect(Array.from(tag.address)).to.deep.equal([192, 0, 2, 1]);
-      expect(tag.port).to.equal(4712);
+      assert.deepEqual(Array.from(tag.address), [192, 0, 2, 1]);
+      assert.equal(tag.port, 4712);
    });
 
    it("throws the daemon's reason when the server isn't found", async () => {
@@ -244,11 +245,11 @@ describe("Servers.add", () => {
 
       await servers.add("192.0.2.1:4712", "Test Server");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_ADD);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SERVER_ADD);
       const addressTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_ADDRESS);
-      expect((addressTag as ec.ECStringTag).value).to.equal("192.0.2.1:4712");
+      assert.equal((addressTag as ec.ECStringTag).value, "192.0.2.1:4712");
       const nameTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_NAME);
-      expect((nameTag as ec.ECStringTag).value).to.equal("Test Server");
+      assert.equal((nameTag as ec.ECStringTag).value, "Test Server");
    });
 
    it("defaults the name to an empty string when omitted", async () => {
@@ -259,7 +260,7 @@ describe("Servers.add", () => {
       await servers.add("192.0.2.1:4712");
 
       const nameTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_NAME);
-      expect((nameTag as ec.ECStringTag).value).to.equal("");
+      assert.equal((nameTag as ec.ECStringTag).value, "");
    });
 
    it("throws a generic reason on EC_OP_FAILED", async () => {
@@ -281,9 +282,9 @@ describe("Servers.updateFromUrl", () => {
 
       await servers.updateFromUrl("http://example.com/server.met");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_UPDATE_FROM_URL);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SERVER_UPDATE_FROM_URL);
       const urlTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVERS_UPDATE_URL);
-      expect((urlTag as ec.ECStringTag).value).to.equal("http://example.com/server.met");
+      assert.equal((urlTag as ec.ECStringTag).value, "http://example.com/server.met");
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -308,7 +309,7 @@ describe("Servers.updateFromUrl", () => {
          await expectRejection(servers.updateFromUrl(url), /Invalid URL/);
       }
 
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("accepts an https: URL", async () => {
@@ -318,7 +319,7 @@ describe("Servers.updateFromUrl", () => {
 
       await servers.updateFromUrl("https://example.com/server.met");
 
-      expect(fake.sent).to.have.lengthOf(1);
+      assert.equal(fake.sent.length, 1);
    });
 });
 
@@ -330,8 +331,8 @@ describe("Servers.disconnect", () => {
 
       await servers.disconnect();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_DISCONNECT);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SERVER_DISCONNECT);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -351,15 +352,15 @@ describe("Servers.setStatic", () => {
 
       await servers.setStatic(7n, true);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_SET_STATIC_PRIO);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SERVER_SET_STATIC_PRIO);
       const serverTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER);
-      expect(serverTag).to.be.instanceOf(ec.ECUInt32Tag);
-      expect(serverTag?.intValue).to.equal(7n);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(serverTag?.findChild(ec.ECTagNames.EC_TAG_SERVER_STATIC)).to.be.undefined;
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_STATIC)?.intValue).to.equal(1n);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_PRIO)).to.be.undefined;
+      assert.ok(serverTag instanceof ec.ECUInt32Tag);
+      assert.equal(serverTag?.intValue, 7n);
+
+      assert.equal(serverTag?.findChild(ec.ECTagNames.EC_TAG_SERVER_STATIC), undefined);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_STATIC)?.intValue, 1n);
+
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_PRIO), undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -379,15 +380,15 @@ describe("Servers.setPriority", () => {
 
       await servers.setPriority(7n, ec.ServerPriority.SRV_PR_HIGH);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_SET_STATIC_PRIO);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SERVER_SET_STATIC_PRIO);
       const serverTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER);
-      expect(serverTag).to.be.instanceOf(ec.ECUInt32Tag);
-      expect(serverTag?.intValue).to.equal(7n);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(serverTag?.findChild(ec.ECTagNames.EC_TAG_SERVER_PRIO)).to.be.undefined;
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_PRIO)?.intValue).to.equal(BigInt(ec.ServerPriority.SRV_PR_HIGH));
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_STATIC)).to.be.undefined;
+      assert.ok(serverTag instanceof ec.ECUInt32Tag);
+      assert.equal(serverTag?.intValue, 7n);
+
+      assert.equal(serverTag?.findChild(ec.ECTagNames.EC_TAG_SERVER_PRIO), undefined);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_PRIO)?.intValue, BigInt(ec.ServerPriority.SRV_PR_HIGH));
+
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SERVER_STATIC), undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -409,8 +410,8 @@ describe("ServerLog.fetch", () => {
 
       await log.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_SERVERINFO);
-      expect(log.lines).to.deep.equal(["line one", "line two"]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_SERVERINFO);
+      assert.deepEqual(log.lines, ["line one", "line two"]);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -430,8 +431,8 @@ describe("ServerLog.reset", () => {
 
       await log.reset();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CLEAR_SERVERINFO);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CLEAR_SERVERINFO);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("throws when the daemon replies with anything other than EC_OP_NOOP", async () => {

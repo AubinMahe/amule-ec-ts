@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection, hexHash } from "./testUtils.js";
 
@@ -55,14 +56,14 @@ describe("Search.start", () => {
 
       const session = await search.start({ keywords: "Astérix", fileType: "Video" });
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SEARCH_START);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SEARCH_START);
       const searchTag = fake.sent[0]?.tags[0];
-      expect(searchTag?.intValue).to.equal(BigInt(ec.ECSearchType.GLOBAL));
+      assert.equal(searchTag?.intValue, BigInt(ec.ECSearchType.GLOBAL));
       const nameChild = searchTag?.findChild(ec.ECTagNames.EC_TAG_SEARCH_NAME);
       const fileTypeChild = searchTag?.findChild(ec.ECTagNames.EC_TAG_SEARCH_FILE_TYPE);
-      expect((nameChild as ec.ECStringTag).value).to.equal("Astérix");
-      expect((fileTypeChild as ec.ECStringTag).value).to.equal("Video");
-      expect(session).to.be.instanceOf(ec.SearchSession);
+      assert.equal((nameChild as ec.ECStringTag).value, "Astérix");
+      assert.equal((fileTypeChild as ec.ECStringTag).value, "Video");
+      assert.ok(session instanceof ec.SearchSession);
    });
 
    it("sends the requested EC_SEARCH_TYPE when provided (e.g. KAD)", async () => {
@@ -82,13 +83,13 @@ describe("Search.start", () => {
       });
 
       const searchTag = fake.sent[0]?.tags[0];
-      expect(searchTag?.intValue).to.equal(BigInt(ec.ECSearchType.KAD));
-      expect(searchTag?.childInt(ec.ECTagNames.EC_TAG_SEARCH_MIN_BITRATE)).to.equal(192n);
-      expect(searchTag?.childInt(ec.ECTagNames.EC_TAG_SEARCH_MIN_LENGTH)).to.equal(180n);
-      expect(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_CODEC)).to.equal("mp3");
-      expect(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_TITLE)).to.equal("Life is a Highway");
-      expect(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_ALBUM)).to.equal("Cars Soundtrack");
-      expect(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_ARTIST)).to.equal("Rascal Flatts");
+      assert.equal(searchTag?.intValue, BigInt(ec.ECSearchType.KAD));
+      assert.equal(searchTag?.childInt(ec.ECTagNames.EC_TAG_SEARCH_MIN_BITRATE), 192n);
+      assert.equal(searchTag?.childInt(ec.ECTagNames.EC_TAG_SEARCH_MIN_LENGTH), 180n);
+      assert.equal(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_CODEC), "mp3");
+      assert.equal(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_TITLE), "Life is a Highway");
+      assert.equal(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_ALBUM), "Cars Soundtrack");
+      assert.equal(searchTag?.childString(ec.ECTagNames.EC_TAG_SEARCH_ARTIST), "Rascal Flatts");
    });
 
    it("omits SEARCH_FILE_TYPE's sibling optional fields when not provided", async () => {
@@ -100,7 +101,7 @@ describe("Search.start", () => {
       await search.start({ keywords: "cars" });
 
       const searchTag = fake.sent[0]?.tags[0];
-      expect(searchTag?.children).to.have.lengthOf(2);
+      assert.equal(searchTag?.children.length, 2);
    });
 
    it("returns a SearchSession with id=undefined when the reply carries no EC_TAG_SEARCH_ID (legacy/no multi-search)", async () => {
@@ -110,8 +111,7 @@ describe("Search.start", () => {
 
       const session = await search.start({ keywords: "cars" });
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(session.id).to.be.undefined;
+      assert.equal(session.id, undefined);
    });
 
    it("returns a SearchSession with the daemon-allocated id when the reply carries EC_TAG_SEARCH_ID (multi-search granted)", async () => {
@@ -123,7 +123,7 @@ describe("Search.start", () => {
 
       const session = await search.start({ keywords: "cars" });
 
-      expect(session.id).to.equal(42n);
+      assert.equal(session.id, 42n);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (e.g. a web search)", async () => {
@@ -153,8 +153,8 @@ describe("SearchSession.stop", () => {
 
       await session.stop();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SEARCH_STOP);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SEARCH_STOP);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("sends EC_TAG_SEARCH_ID when this session has an id", async () => {
@@ -165,7 +165,7 @@ describe("SearchSession.stop", () => {
       await session.stop();
 
       const idTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SEARCH_ID);
-      expect(idTag?.intValue).to.equal(7n);
+      assert.equal(idTag?.intValue, 7n);
    });
 
    it("sends EC_TAG_SEARCH_CLOSE when close=true", async () => {
@@ -175,7 +175,7 @@ describe("SearchSession.stop", () => {
 
       await session.stop(true);
 
-      expect(fake.sent[0]?.has(ec.ECTagNames.EC_TAG_SEARCH_CLOSE)).to.equal(true);
+      assert.equal(fake.sent[0]?.has(ec.ECTagNames.EC_TAG_SEARCH_CLOSE), true);
    });
 
    it("omits EC_TAG_SEARCH_CLOSE by default", async () => {
@@ -185,7 +185,7 @@ describe("SearchSession.stop", () => {
 
       await session.stop();
 
-      expect(fake.sent[0]?.has(ec.ECTagNames.EC_TAG_SEARCH_CLOSE)).to.equal(false);
+      assert.equal(fake.sent[0]?.has(ec.ECTagNames.EC_TAG_SEARCH_CLOSE), false);
    });
 
    it("throws when the daemon replies with anything other than EC_OP_MISC_DATA", async () => {
@@ -210,8 +210,8 @@ describe("SearchSession.progress", () => {
 
       const progress = await session.progress();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SEARCH_PROGRESS);
-      expect(progress).to.deep.equal({
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SEARCH_PROGRESS);
+      assert.deepEqual(progress, {
          state: ec.ECSearchLifecycleState.RUNNING,
          kind: ec.ECSearchType.KAD,
          percent: 42,
@@ -227,7 +227,7 @@ describe("SearchSession.progress", () => {
       await session.progress();
 
       const idTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SEARCH_ID);
-      expect(idTag?.intValue).to.equal(7n);
+      assert.equal(idTag?.intValue, 7n);
    });
 
    it("defaults every field to 0 when the reply carries none of them", async () => {
@@ -237,7 +237,7 @@ describe("SearchSession.progress", () => {
 
       const progress = await session.progress();
 
-      expect(progress).to.deep.equal({ state: 0, kind: 0, percent: 0, resultCount: 0 });
+      assert.deepEqual(progress, { state: 0, kind: 0, percent: 0, resultCount: 0 });
    });
 
    it("throws when the reply carries EC_TAG_SEARCH_EXPIRED", async () => {
@@ -269,12 +269,12 @@ describe("SearchSession.fetch", () => {
 
       await session.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SEARCH_RESULTS);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(1);
-      expect(fake.sent[0]?.has(ec.ECTagNames.EC_TAG_SEARCH_PARENT)).to.equal(true);
-      expect(session.results).to.have.lengthOf(1);
-      expect(session.results[0]?.name).to.equal("Cars.avi");
-      expect(session.results[0]?.sources).to.equal(5n);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SEARCH_RESULTS);
+      assert.equal(fake.sent[0]?.tags.length, 1);
+      assert.equal(fake.sent[0]?.has(ec.ECTagNames.EC_TAG_SEARCH_PARENT), true);
+      assert.equal(session.results.length, 1);
+      assert.equal(session.results[0]?.name, "Cars.avi");
+      assert.equal(session.results[0]?.sources, 5n);
    });
 
    it("sends EC_TAG_SEARCH_ID when this session has an id", async () => {
@@ -285,7 +285,7 @@ describe("SearchSession.fetch", () => {
       await session.fetch();
 
       const idTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SEARCH_ID);
-      expect(idTag?.intValue).to.equal(7n);
+      assert.equal(idTag?.intValue, 7n);
    });
 
    it("decodes comments/kadCommentSearching when present, defaulting to []/false when absent", async () => {
@@ -306,12 +306,10 @@ describe("SearchSession.fetch", () => {
 
       await session.fetch();
 
-      expect(session.results[0]?.kadCommentSearching).to.equal(true);
-      expect(session.results[0]?.comments).to.deep.equal([
-         new ec.FileComment("Alice", "Cars.avi", ec.FileRating.EXCELLENT, "Great"),
-      ]);
-      expect(session.results[1]?.kadCommentSearching).to.equal(false);
-      expect(session.results[1]?.comments).to.deep.equal([]);
+      assert.equal(session.results[0]?.kadCommentSearching, true);
+      assert.deepEqual(session.results[0]?.comments, [new ec.FileComment("Alice", "Cars.avi", ec.FileRating.EXCELLENT, "Great")]);
+      assert.equal(session.results[1]?.kadCommentSearching, false);
+      assert.deepEqual(session.results[1]?.comments, []);
    });
 
    it("decodes EC_TAG_SEARCH_PARENT onto parent, undefined for a top-level result", async () => {
@@ -324,9 +322,8 @@ describe("SearchSession.fetch", () => {
 
       await session.fetch();
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(session.results[0]?.parent).to.be.undefined;
-      expect(session.results[1]?.parent).to.equal(1n);
+      assert.equal(session.results[0]?.parent, undefined);
+      assert.equal(session.results[1]?.parent, 1n);
    });
 
    it("throws when the reply carries EC_TAG_SEARCH_EXPIRED", async () => {
@@ -356,13 +353,13 @@ describe("Search.download", () => {
 
       await search.download([hexHash("a"), hexHash("b")]);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_DOWNLOAD_SEARCH_RESULT);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(2);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_DOWNLOAD_SEARCH_RESULT);
+      assert.equal(fake.sent[0]?.tags.length, 2);
       const [first, second] = fake.sent[0]?.tags ?? [];
-      expect(Buffer.from((first as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
-      expect(Buffer.from((second as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("b"));
+      assert.equal(Buffer.from((first as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
+      assert.equal(Buffer.from((second as ec.ECHash16Tag).value).toString("hex"), hexHash("b"));
       const catTag = first?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_CAT);
-      expect(catTag?.intValue).to.equal(0n);
+      assert.equal(catTag?.intValue, 0n);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -381,9 +378,9 @@ describe("Search.download", () => {
       await search.download([{ hash: hexHash("a"), ecid: 99n }]);
 
       const [tag] = fake.sent[0]?.tags ?? [];
-      expect(Buffer.from((tag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
-      expect(tag?.findChild(ec.ECTagNames.EC_TAG_SEARCHFILE)?.intValue).to.equal(99n);
-      expect(tag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_CAT)?.intValue).to.equal(0n);
+      assert.equal(Buffer.from((tag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
+      assert.equal(tag?.findChild(ec.ECTagNames.EC_TAG_SEARCHFILE)?.intValue, 99n);
+      assert.equal(tag?.findChild(ec.ECTagNames.EC_TAG_PARTFILE_CAT)?.intValue, 0n);
    });
 });
 
@@ -395,8 +392,8 @@ describe("Search.requestMore", () => {
 
       await search.requestMore(7n);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SEARCH_REQUEST_MORE);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SEARCH_ID)?.intValue).to.equal(7n);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SEARCH_REQUEST_MORE);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SEARCH_ID)?.intValue, 7n);
    });
 
    it("sends no request tags when the search ID is omitted", async () => {
@@ -406,7 +403,7 @@ describe("Search.requestMore", () => {
 
       await search.requestMore();
 
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
+      assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
    it("decodes EC_TAG_SEARCH_MORE_REASKABLE true/false when present", async () => {
@@ -419,8 +416,8 @@ describe("Search.requestMore", () => {
       exhausted.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_MORE_REASKABLE, 0));
       fake.queueReply(exhausted);
 
-      expect(await search.requestMore(7n)).to.equal(true);
-      expect(await search.requestMore(7n)).to.equal(false);
+      assert.equal(await search.requestMore(7n), true);
+      assert.equal(await search.requestMore(7n), false);
    });
 
    it("returns undefined when the reply carries no EC_TAG_SEARCH_MORE_REASKABLE tag (daemon predates it)", async () => {
@@ -428,8 +425,7 @@ describe("Search.requestMore", () => {
       const search = new ec.Search(fake.connection);
       fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_MISC_DATA));
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(await search.requestMore(7n)).to.be.undefined;
+      assert.equal(await search.requestMore(7n), undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -447,7 +443,7 @@ describe("Search.list", () => {
       const search = new ec.Search(fake.connection);
 
       await expectRejection(search.list(), /EC_TAG_CAN_SEARCH_LIST/);
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("sends no request tags and parses each EC_TAG_SEARCH_ID entry", async () => {
@@ -466,9 +462,9 @@ describe("Search.list", () => {
 
       const searches = await search.list();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_SEARCH_LIST);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
-      expect(searches).to.deep.equal([
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SEARCH_LIST);
+      assert.equal(fake.sent[0]?.tags.length, 0);
+      assert.deepEqual(searches, [
          new ec.KnownSearch(1n, "Astérix", ec.ECSearchType.KAD, ec.ECSearchLifecycleState.RUNNING, undefined),
       ]);
    });
@@ -489,8 +485,8 @@ describe("Search.list", () => {
 
       const searches = await search.list();
 
-      expect(searches[0]?.kind).to.equal(ec.ECSearchType.BROWSE);
-      expect(searches[0]?.browsePeerEcid).to.equal(42n);
+      assert.equal(searches[0]?.kind, ec.ECSearchType.BROWSE);
+      assert.equal(searches[0]?.browsePeerEcid, 42n);
    });
 
    it("resolves with an empty array when the daemon has nothing to list", async () => {
@@ -501,7 +497,7 @@ describe("Search.list", () => {
 
       const searches = await search.list();
 
-      expect(searches).to.have.lengthOf(0);
+      assert.equal(searches.length, 0);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {

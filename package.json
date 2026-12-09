@@ -10,28 +10,25 @@
    "name"           : "amule-ec",
    "type"           : "module",
    "types"          : "./dist/index.d.ts",
-   "version"        : "4.3.2",
+   "version"        : "4.3.3",
    "allowScripts"   : {
-      "esbuild@0.28.1": true
+      "esbuild@0.28.1": true,
+      "esbuild@0.28.2": true
    },
    "devDependencies": {
       "@eslint/js"                            : "^10.0.1",
-      "@types/chai"                           : "^5.2.3",
-      "@types/mocha"                          : "^10.0.10",
-      "@types/node"                           : "^22.10.5",
-      "chai"                                  : "^6.2.2",
+      "@types/node"                           : "^22.20.7",
+      "eslint"                                : "^10.0.3",
       "eslint-plugin-comment-length"          : "^2.3.1",
       "eslint-plugin-jsdoc"                   : "^64.2.1",
       "eslint-plugin-sonarjs"                 : "^4.0.3",
-      "globals"                               : "^17.7.0",
+      "globals"                               : "^17.15.0",
       "markdownlint-cli2"                     : "^0.24.1",
-      "mocha"                                 : "^12.0.2",
       "monocart-coverage-reports"             : "^3.2.1",
       "prettier"                              : "^3.9.6",
       "prettier-plugin-compact-markdown-table": "^0.1.0",
-      "tsx"                                   : "^4.22.3",
       "typescript"                            : "~6.0.3",
-      "typescript-eslint"                     : "^8.59.4"
+      "typescript-eslint"                     : "^8.74.0"
    },
    "engines"        : {
       "node": ">=22"
@@ -48,23 +45,26 @@
    },
    "scripts"        : {
       "build"           : "tsc --build tsconfig.src.json",
-      "check"           : "rm -rf dist *.tsbuildinfo coverage && npm run lint && npm run build && npm run test",
+      "build:tests"     : "tsc --build tsconfig.tests.json",
+      "check"           : "npm run clean && npm run build && npm run lint && npm run test:coverage",
       "check-versions"  : "node scripts/check-versions.mjs",
       "choices-coverage": "node scripts/choices-coverage.mjs",
-      "lint"            : "tsc --build tsconfig.json && eslint src tests --ext .ts",
+      "clean"           : "rm -rf .tsbuild dist dist-tests *.tsbuildinfo coverage .coverage-raw-node",
+      "lint"            : "npm run lint:ts && npm run lint:style && npm run lint:md",
       "lint:fix"        : "npm run lint:md-fix ; npm run lint:style-fix ; npm run lint:ts-fix ; npm run lint:pckg-fix",
-      "lint:md"         : "markdownlint-cli2",
+      "lint:md"         : "markdownlint-cli2 && prettier \"*.md\" --list-different",
       "lint:md-fix"     : "markdownlint-cli2 --fix ; prettier \"*.md\" --write --list-different",
       "lint:pckg-fix"   : "node scripts/format-package.mjs --in-place package.json",
-      "lint:style"      : "eslint       src tests --ext .ts",
-      "lint:style-fix"  : "eslint --fix src tests --ext .ts",
-      "lint:ts-fix"     : "prettier \"src/**/*.ts\" \"tests/**/*.ts\" --write --list-different",
+      "lint:style"      : "eslint .",
+      "lint:style-fix"  : "eslint --fix .",
+      "lint:ts"         : "tsc --build tsconfig.json && prettier \"src/**/*.ts\" \"tests/**/*.ts\" --list-different",
+      "lint:ts-fix"     : "tsc --build tsconfig.json && prettier \"src/**/*.ts\" \"tests/**/*.ts\" --write --list-different",
       "pack-release"    : "npm pack",
       "prepack"         : "npm run build",
       "prepare"         : "npm run build",
-      "repl"            : "node --import tsx ./tests/repl/main.ts",
-      "repl-run"        : "node scripts/repl-run.mjs",
-      "test"            : "mocha",
-      "test:coverage"   : "mcr mocha"
+      "repl"            : "npm run build:tests && node ./dist-tests/tests/repl/main.js",
+      "repl-run"        : "npm run build:tests && node scripts/repl-run.mjs",
+      "test"            : "npm run build:tests && node --test dist-tests/tests/*.test.js",
+      "test:coverage"   : "npm run build:tests && mcr node --test dist-tests/tests/*.test.js"
    }
 }

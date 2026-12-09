@@ -1,11 +1,12 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
+import type { ECConnection } from "./ECConnection.js";
 import { ECPacket } from "./ECPacket.js";
 import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
 import { ECPreferencesSelection } from "./ECPreferencesSelection.js";
-import { ECTag, ECUInt8Tag, ECUInt16Tag, ECUInt32Tag, ECUInt64Tag, ECStringTag, ECCustomTag, ECHash16Tag } from "./ECTags.js";
+import type { ECTag } from "./ECTags.js";
+import { ECUInt8Tag, ECUInt16Tag, ECUInt32Tag, ECUInt64Tag, ECStringTag, ECCustomTag, ECHash16Tag } from "./ECTags.js";
 import { assertEmptyOrHttpUrl } from "./ECValidation.js";
 
 const debug = debuglog("amule-ec:preferences");

@@ -7,6 +7,8 @@ CLAUDE.md
 commit-message.md
 
 *.tsbuildinfo
+.tsbuild/
 coverage/
 dist/
+dist-tests/
 node_modules/

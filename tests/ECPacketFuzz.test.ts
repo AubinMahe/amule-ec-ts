@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 
 /**
@@ -131,12 +132,12 @@ function fuzzOnce(rng: () => number, corpus: readonly Seed[], iteration: number)
    } catch (error) {
       if (!(error instanceof ec.ECDecodeError) && !(error instanceof RangeError)) {
          const name = error instanceof Error ? error.constructor.name : typeof error;
-         expect.fail(
+         assert.fail(
             `iteration ${iteration} threw ${name}, not ECDecodeError/RangeError: ${String(error)}\nbuffer: ${buffer.toString("hex")}`,
          );
       }
       if (error instanceof RangeError && error.message.includes("call stack")) {
-         expect.fail(`iteration ${iteration} overflowed the call stack instead of hitting maxTagDepth: ${String(error)}`);
+         assert.fail(`iteration ${iteration} overflowed the call stack instead of hitting maxTagDepth: ${String(error)}`);
       }
    }
 }
@@ -162,6 +163,6 @@ describe("ECPacket.decode() fuzzing", () => {
          fuzzOnce(rng, corpus, i);
       }
 
-      expect(Date.now() - start).to.be.lessThan(5_000);
+      assert.ok(Date.now() - start < 5_000);
    });
 });

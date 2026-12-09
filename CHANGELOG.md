@@ -7,6 +7,17 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
+## [4.3.3] - 2026-12-09
+
+### Changed
+
+- Tooling & tests: migrated the 560 unit tests from `mocha`/`chai`/`tsx` to Node's built-in test runner (`node:test` +
+  `node:assert/strict`) compiled via `tsconfig.tests.json` (`dist-tests/`), removing `tsx`, `mocha`, `chai`, `@types/mocha`, and
+  `@types/chai` from `devDependencies` (including for the interactive REPL).
+- Tooling & quality: upgraded ESLint configuration to ESLint 10 Flat Config (`defineConfig`, `projectService: true`,
+  `consistent-type-imports`/`exports`) and standardized npm scripts across the workspace.
+- Documentation: added the release PR workflow guide to `TODO.md`.
+
 ## [4.3.2] - 2026-11-22
 
 ### Added

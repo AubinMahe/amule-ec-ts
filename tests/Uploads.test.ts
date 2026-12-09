@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection, hexHash } from "./testUtils.js";
 
@@ -76,96 +77,96 @@ function uploadClientTag(fields: {
 describe("UploadClient", () => {
    it("reads hash/name/fileName/ecid from the tag", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 7, hash: hexHash("a"), name: "peer", fileName: "movie.avi" }));
-      expect(client.ecid).to.equal(7n);
-      expect(client.hash).to.equal(hexHash("a"));
-      expect(client.name).to.equal("peer");
-      expect(client.fileName).to.equal("movie.avi");
+      assert.equal(client.ecid, 7n);
+      assert.equal(client.hash, hexHash("a"));
+      assert.equal(client.name, "peer");
+      assert.equal(client.fileName, "movie.avi");
    });
 
    it("falls back to placeholder text when hash/name are missing", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1 }));
-      expect(client.hash).to.equal("(unknown hash)");
-      expect(client.name).to.equal("(unknown name)");
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(client.fileName).to.be.undefined;
+      assert.equal(client.hash, "(unknown hash)");
+      assert.equal(client.name, "(unknown name)");
+
+      assert.equal(client.fileName, undefined);
    });
 
    it("reads software/softwareVersion from the tag", () => {
       const client = new ec.UploadClient(
          uploadClientTag({ ecid: 1, software: ec.ECClientSoftware.SO_EMULE, softwareVersion: "v0.50a" }),
       );
-      expect(client.software).to.equal(BigInt(ec.ECClientSoftware.SO_EMULE));
-      expect(client.softwareVersion).to.equal("v0.50a");
+      assert.equal(client.software, BigInt(ec.ECClientSoftware.SO_EMULE));
+      assert.equal(client.softwareVersion, "v0.50a");
    });
 
    it("reads uploadFileEcid from the tag", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1, uploadFileEcid: 42 }));
-      expect(client.uploadFileEcid).to.equal(42n);
+      assert.equal(client.uploadFileEcid, 42n);
    });
 
    it("uploadFileEcid is 0n when the client has no upload file assigned", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1, uploadFileEcid: 0 }));
-      expect(client.uploadFileEcid).to.equal(0n);
+      assert.equal(client.uploadFileEcid, 0n);
    });
 
    it("reads friendSlot true/false when present", () => {
       const holder = new ec.UploadClient(uploadClientTag({ ecid: 1, friendSlot: true }));
       const other = new ec.UploadClient(uploadClientTag({ ecid: 1, friendSlot: false }));
-      expect(holder.friendSlot).to.equal(true);
-      expect(other.friendSlot).to.equal(false);
+      assert.equal(holder.friendSlot, true);
+      assert.equal(other.friendSlot, false);
    });
 
    it("friendSlot defaults to false when the tag is absent (unconditional on the wire)", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1 }));
-      expect(client.friendSlot).to.equal(false);
+      assert.equal(client.friendSlot, false);
    });
 
    it("reads userIp (low-byte-first, as on the wire) and userPort", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1, userIp: 0x0100007f, userPort: 4662 }));
-      expect(client.userIp).to.equal("127.0.0.1");
-      expect(client.userPort).to.equal(4662n);
+      assert.equal(client.userIp, "127.0.0.1");
+      assert.equal(client.userPort, 4662n);
    });
 
    it("userIp/userPort default to 0.0.0.0 and 0 when the tags are absent", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1 }));
-      expect(client.userIp).to.equal("0.0.0.0");
-      expect(client.userPort).to.equal(0n);
+      assert.equal(client.userIp, "0.0.0.0");
+      assert.equal(client.userPort, 0n);
    });
 
    it("reads connected true/false when present", () => {
       const online = new ec.UploadClient(uploadClientTag({ ecid: 1, connected: true }));
       const offline = new ec.UploadClient(uploadClientTag({ ecid: 1, connected: false }));
-      expect(online.connected).to.equal(true);
-      expect(offline.connected).to.equal(false);
+      assert.equal(online.connected, true);
+      assert.equal(offline.connected, false);
    });
 
    it("connected defaults to false when the tag is absent (daemon predates it)", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1 }));
-      expect(client.connected).to.equal(false);
+      assert.equal(client.connected, false);
    });
 
    it("reads modCapabilities' five flags from the bitfield", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1, modCapabilities: 0b10101 }));
-      expect(client.modCapabilities.extendedSourceExchange).to.equal(true);
-      expect(client.modCapabilities.natTraversal).to.equal(false);
-      expect(client.modCapabilities.ipv6).to.equal(true);
-      expect(client.modCapabilities.buddyInfoPull).to.equal(false);
-      expect(client.modCapabilities.natTraversalQuic).to.equal(true);
+      assert.equal(client.modCapabilities.extendedSourceExchange, true);
+      assert.equal(client.modCapabilities.natTraversal, false);
+      assert.equal(client.modCapabilities.ipv6, true);
+      assert.equal(client.modCapabilities.buddyInfoPull, false);
+      assert.equal(client.modCapabilities.natTraversalQuic, true);
    });
 
    it("modCapabilities is all-false when the tag is absent (daemon predates it, or peer claims nothing)", () => {
       const client = new ec.UploadClient(uploadClientTag({ ecid: 1 }));
-      expect(client.modCapabilities.extendedSourceExchange).to.equal(false);
-      expect(client.modCapabilities.natTraversal).to.equal(false);
-      expect(client.modCapabilities.ipv6).to.equal(false);
-      expect(client.modCapabilities.buddyInfoPull).to.equal(false);
-      expect(client.modCapabilities.natTraversalQuic).to.equal(false);
+      assert.equal(client.modCapabilities.extendedSourceExchange, false);
+      assert.equal(client.modCapabilities.natTraversal, false);
+      assert.equal(client.modCapabilities.ipv6, false);
+      assert.equal(client.modCapabilities.buddyInfoPull, false);
+      assert.equal(client.modCapabilities.natTraversalQuic, false);
    });
 
    describe("softwareText", () => {
       it('defaults to SO_EMULE/"eMule" when the software field is absent (unconditional on the wire)', () => {
          const client = new ec.UploadClient(uploadClientTag({ ecid: 1 }));
-         expect(client.softwareText).to.equal("eMule");
+         assert.equal(client.softwareText, "eMule");
       });
 
       // Confirmed against GetSoftName() (DataToText.cpp#L104-L142) - one case per name it returns,
@@ -194,7 +195,7 @@ describe("UploadClient", () => {
       for (const [software, expected] of cases) {
          it(`decodes ${ec.ECClientSoftware[software]} as "${expected}"`, () => {
             const client = new ec.UploadClient(uploadClientTag({ ecid: 1, software }));
-            expect(client.softwareText).to.equal(expected);
+            assert.equal(client.softwareText, expected);
          });
       }
    });
@@ -211,10 +212,13 @@ describe("Uploads.fetch", () => {
 
       await uploads.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_ULOAD_QUEUE);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL)?.intValue).to.equal(BigInt(ec.ECDetailLevel.EC_DETAIL_CMD));
-      expect(uploads.clients).to.have.lengthOf(2);
-      expect(uploads.clients.map((c) => c.name)).to.deep.equal(["alice", "bob"]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_ULOAD_QUEUE);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_DETAIL_LEVEL)?.intValue, BigInt(ec.ECDetailLevel.EC_DETAIL_CMD));
+      assert.equal(uploads.clients.length, 2);
+      assert.deepEqual(
+         uploads.clients.map((c) => c.name),
+         ["alice", "bob"],
+      );
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -234,11 +238,11 @@ describe("Uploads.swapClientToAnotherFile", () => {
 
       await uploads.swapClientToAnotherFile(7n, hexHash("a"));
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CLIENT_SWAP_TO_ANOTHER_FILE);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CLIENT_SWAP_TO_ANOTHER_FILE);
       const clientTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CLIENT);
-      expect(clientTag?.intValue).to.equal(7n);
+      assert.equal(clientTag?.intValue, 7n);
       const fileTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PARTFILE);
-      expect(Buffer.from((fileTag as ec.ECHash16Tag).value).toString("hex")).to.equal(hexHash("a"));
+      assert.equal(Buffer.from((fileTag as ec.ECHash16Tag).value).toString("hex"), hexHash("a"));
    });
 
    it("throws a generic error on any unexpected opcode", async () => {

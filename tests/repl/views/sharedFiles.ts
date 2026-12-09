@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 import { formatSize, formatSpeed } from "../format.js";
 import { printFileComments } from "./downloads.js";
 

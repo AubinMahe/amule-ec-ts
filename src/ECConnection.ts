@@ -21,7 +21,7 @@ import {
    buildAEADTranscript,
 } from "./ECAEADCipher.js";
 import { ECSRPClient } from "./ECSRP.js";
-import { ECAuthFailReason } from "./ECAuthFailReason.js";
+import type { ECAuthFailReason } from "./ECAuthFailReason.js";
 
 const debug = debuglog("amule-ec:connection");
 

@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 import { printStatNode } from "../views/statsTree.js";
 
 export class StatsTreeController {

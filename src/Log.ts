@@ -1,6 +1,6 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
-import { ECFetchable } from "./ECFetchable.js";
+import type { ECConnection } from "./ECConnection.js";
+import type { ECFetchable } from "./ECFetchable.js";
 import { ECPacket } from "./ECPacket.js";
 import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";

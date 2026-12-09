@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection, hexHash } from "./testUtils.js";
 
@@ -44,10 +45,10 @@ function withChatCapability(fake: ReturnType<typeof createFakeConnection>): void
 describe("ChatMessage.fromTag", () => {
    it("reads id/direction/timestamp/text", () => {
       const message = ec.ChatMessage.fromTag(messageTag(5, ec.ChatDirection.OUT, 1_700_000_000, "hello"));
-      expect(message.id).to.equal(5n);
-      expect(message.direction).to.equal(ec.ChatDirection.OUT);
-      expect(message.timestamp).to.equal(1_700_000_000n);
-      expect(message.text).to.equal("hello");
+      assert.equal(message.id, 5n);
+      assert.equal(message.direction, ec.ChatDirection.OUT);
+      assert.equal(message.timestamp, 1_700_000_000n);
+      assert.equal(message.text, "hello");
    });
 });
 
@@ -62,21 +63,21 @@ describe("ChatSession.fromTag", () => {
             messages: [messageTag(1, ec.ChatDirection.IN, 100, "hi")],
          }),
       );
-      expect(session.clientId).to.equal(123456789n);
-      expect(session.peerName).to.equal("Alice");
-      expect(session.clientEcid).to.equal(7n);
-      expect(session.friendEcid).to.equal(3n);
-      expect(session.messages).to.have.lengthOf(1);
-      expect(session.messages[0]?.text).to.equal("hi");
+      assert.equal(session.clientId, 123456789n);
+      assert.equal(session.peerName, "Alice");
+      assert.equal(session.clientEcid, 7n);
+      assert.equal(session.friendEcid, 3n);
+      assert.equal(session.messages.length, 1);
+      assert.equal(session.messages[0]?.text, "hi");
    });
 
    it("leaves clientEcid/friendEcid undefined when absent, messages empty", () => {
       const session = ec.ChatSession.fromTag(sessionTag({ clientId: 1n }));
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(session.clientEcid).to.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(session.friendEcid).to.be.undefined;
-      expect(session.messages).to.deep.equal([]);
+
+      assert.equal(session.clientEcid, undefined);
+
+      assert.equal(session.friendEcid, undefined);
+      assert.deepEqual(session.messages, []);
    });
 });
 
@@ -86,7 +87,7 @@ describe("Chat.fetch", () => {
       const chat = new ec.Chat(fake.connection);
 
       await expectRejection(chat.fetch(), /EC_TAG_CAN_CHAT_SESSIONS/);
-      expect(fake.sent).to.have.lengthOf(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("sends no cursor tag on the first call, decodes each EC_TAG_CHAT_SESSION", async () => {
@@ -100,11 +101,11 @@ describe("Chat.fetch", () => {
 
       await chat.fetch();
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_CHAT_SESSIONS);
-      expect(fake.sent[0]?.tags).to.have.lengthOf(0);
-      expect(chat.sessions).to.have.lengthOf(1);
-      expect(chat.sessions[0]?.peerName).to.equal("Alice");
-      expect(chat.sessions[0]?.messages).to.have.lengthOf(1);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_CHAT_SESSIONS);
+      assert.equal(fake.sent[0]?.tags.length, 0);
+      assert.equal(chat.sessions.length, 1);
+      assert.equal(chat.sessions[0]?.peerName, "Alice");
+      assert.equal(chat.sessions[0]?.messages.length, 1);
    });
 
    it("sends the resume cursor on a later call, and merges new messages onto a known session", async () => {
@@ -123,9 +124,12 @@ describe("Chat.fetch", () => {
       fake.queueReply(second);
       await chat.fetch();
 
-      expect(fake.sent[1]?.find(ec.ECTagNames.EC_TAG_CHAT_MSG_ID)?.intValue).to.equal(1n);
-      expect(chat.sessions).to.have.lengthOf(1);
-      expect(chat.sessions[0]?.messages.map((m) => m.text)).to.deep.equal(["hi", "hey"]);
+      assert.equal(fake.sent[1]?.find(ec.ECTagNames.EC_TAG_CHAT_MSG_ID)?.intValue, 1n);
+      assert.equal(chat.sessions.length, 1);
+      assert.deepEqual(
+         chat.sessions[0]?.messages.map((m) => m.text),
+         ["hi", "hey"],
+      );
    });
 
    it("drops a session missing from a later reply (closed elsewhere)", async () => {
@@ -140,7 +144,7 @@ describe("Chat.fetch", () => {
       fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_CHAT_SESSIONS));
       await chat.fetch();
 
-      expect(chat.sessions).to.have.lengthOf(0);
+      assert.equal(chat.sessions.length, 0);
    });
 
    it("throws when the daemon replies with an unexpected opcode", async () => {
@@ -165,11 +169,11 @@ describe("Chat.fetchHistory", () => {
 
       await chat.fetchHistory(42n);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_GET_CHAT_MESSAGES);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_GET_CHAT_MESSAGES);
       const idTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CLIENT_ID);
-      expect(idTag?.intValue).to.equal(42n);
-      expect(chat.sessions).to.have.lengthOf(1);
-      expect(chat.sessions[0]?.messages[0]?.text).to.equal("old");
+      assert.equal(idTag?.intValue, 42n);
+      assert.equal(chat.sessions.length, 1);
+      assert.equal(chat.sessions[0]?.messages[0]?.text, "old");
    });
 
    it("sends the optional cursor as EC_TAG_CHAT_MSG_ID", async () => {
@@ -180,7 +184,7 @@ describe("Chat.fetchHistory", () => {
 
       await chat.fetchHistory(42n, 3n);
 
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_MSG_ID)?.intValue).to.equal(3n);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_MSG_ID)?.intValue, 3n);
    });
 
    it("merges older backfilled messages ahead of newer ones already known, sorted by id", async () => {
@@ -197,7 +201,10 @@ describe("Chat.fetchHistory", () => {
       fake.queueReply(backfill);
       await chat.fetchHistory(1n);
 
-      expect(chat.sessions[0]?.messages.map((m) => m.text)).to.deep.equal(["older", "newer"]);
+      assert.deepEqual(
+         chat.sessions[0]?.messages.map((m) => m.text),
+         ["older", "newer"],
+      );
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -223,10 +230,10 @@ describe("Chat.sendToSession/sendToAddress", () => {
 
       const resolved = await chat.sendToSession(99n, "hi");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CHAT_SEND);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT)?.stringValue).to.equal("hi");
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CLIENT_ID)?.intValue).to.equal(99n);
-      expect(resolved).to.equal(99n);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CHAT_SEND);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT)?.stringValue, "hi");
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CLIENT_ID)?.intValue, 99n);
+      assert.equal(resolved, 99n);
    });
 
    it("sendToAddress sends EC_TAG_CHAT_CLIENT_ID = (ip << 16) + port, ip in the daemon's low-byte-first order", async () => {
@@ -240,13 +247,13 @@ describe("Chat.sendToSession/sendToAddress", () => {
 
       const resolved = await chat.sendToAddress("127.0.0.1", 4662, "hi");
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CHAT_SEND);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CLIENT_ID)?.intValue).to.equal(expected);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CLIENT)).to.be.undefined;
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND)).to.be.undefined;
-      expect(resolved).to.equal(expected);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CHAT_SEND);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CLIENT_ID)?.intValue, expected);
+
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CLIENT), undefined);
+
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_FRIEND), undefined);
+      assert.equal(resolved, expected);
    });
 
    it("sendToAddress refuses an invalid address or port before sending anything", async () => {
@@ -257,7 +264,7 @@ describe("Chat.sendToSession/sendToAddress", () => {
       await expectRejection(chat.sendToAddress("not-an-ip", 4662, "hi"), /Invalid IPv4 address/);
       await expectRejection(chat.sendToAddress("127.0.0.1", 0, "hi"), /Invalid port/);
       await expectRejection(chat.sendToAddress("127.0.0.1", 65536, "hi"), /Invalid port/);
-      expect(fake.sent).to.have.length(0);
+      assert.equal(fake.sent.length, 0);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED (empty text or unknown target)", async () => {
@@ -281,9 +288,9 @@ describe("Chat.closeSession", () => {
 
       await chat.closeSession(42n);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CHAT_CLOSE_SESSION);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CLIENT_ID)?.intValue).to.equal(42n);
-      expect(chat.sessions).to.deep.equal([]);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CHAT_CLOSE_SESSION);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CLIENT_ID)?.intValue, 42n);
+      assert.deepEqual(chat.sessions, []);
    });
 
    it("throws the daemon's reason on EC_OP_FAILED", async () => {
@@ -309,10 +316,10 @@ describe("Chat.sendToPeerHash and CAPTCHA", () => {
 
       const resolved = await chat.sendToPeerHash(hexHash("b"), "solution123", 99);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CHAT_SEND);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_PEER_HASH)).to.be.instanceOf(ec.ECHash16Tag);
-      expect(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CAPTCHA_ID)?.intValue).to.equal(99n);
-      expect(resolved).to.equal(12345n);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CHAT_SEND);
+      assert.ok(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_PEER_HASH) instanceof ec.ECHash16Tag);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CHAT_CAPTCHA_ID)?.intValue, 99n);
+      assert.equal(resolved, 12345n);
    });
 
    it("decodes CAPTCHA challenge and result on ChatMessage", () => {
@@ -326,8 +333,8 @@ describe("Chat.sendToPeerHash and CAPTCHA", () => {
       ]);
       const msg = ec.ChatMessage.fromTag(msgTag);
 
-      expect(msg.kind).to.equal(ec.ChatMessageKind.CAPTCHA_CHALLENGE);
-      expect(msg.captchaImage).to.equal("base64image");
-      expect(msg.captchaStatus).to.equal(0);
+      assert.equal(msg.kind, ec.ChatMessageKind.CAPTCHA_CHALLENGE);
+      assert.equal(msg.captchaImage, "base64image");
+      assert.equal(msg.captchaStatus, 0);
    });
 });

@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import { createFakeConnection, expectRejection } from "./testUtils.js";
 
@@ -10,14 +11,14 @@ describe("Categories.create", () => {
 
       await categories.create("Videos", "/videos", "my videos", 0xff0000, 3);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_CREATE_CATEGORY);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CREATE_CATEGORY);
       const catTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CATEGORY);
-      expect(catTag).to.be.instanceOf(ec.ECUInt32Tag);
-      expect((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_TITLE) as ec.ECStringTag).value).to.equal("Videos");
-      expect((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_PATH) as ec.ECStringTag).value).to.equal("/videos");
-      expect((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COMMENT) as ec.ECStringTag).value).to.equal("my videos");
-      expect(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COLOR)?.intValue).to.equal(0xff0000n);
-      expect(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_PRIO)?.intValue).to.equal(3n);
+      assert.ok(catTag instanceof ec.ECUInt32Tag);
+      assert.equal((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_TITLE) as ec.ECStringTag).value, "Videos");
+      assert.equal((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_PATH) as ec.ECStringTag).value, "/videos");
+      assert.equal((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COMMENT) as ec.ECStringTag).value, "my videos");
+      assert.equal(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COLOR)?.intValue, 0xff0000n);
+      assert.equal(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_PRIO)?.intValue, 3n);
    });
 
    it("defaults comment/color/prio when omitted", async () => {
@@ -28,9 +29,9 @@ describe("Categories.create", () => {
       await categories.create("Videos", "/videos");
 
       const catTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CATEGORY);
-      expect((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COMMENT) as ec.ECStringTag).value).to.equal("");
-      expect(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COLOR)?.intValue).to.equal(0n);
-      expect(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_PRIO)?.intValue).to.equal(0n);
+      assert.equal((catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COMMENT) as ec.ECStringTag).value, "");
+      assert.equal(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_COLOR)?.intValue, 0n);
+      assert.equal(catTag?.findChild(ec.ECTagNames.EC_TAG_CATEGORY_PRIO)?.intValue, 0n);
    });
 
    it("throws an error assembled from EC_TAG_CATEGORY/EC_TAG_CATEGORY_PATH on EC_OP_FAILED (invalid/uncreatable path)", async () => {
@@ -53,9 +54,9 @@ describe("Categories.update", () => {
 
       await categories.update(2, "Videos", "/videos", "updated", 1, 2);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_UPDATE_CATEGORY);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_UPDATE_CATEGORY);
       const catTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CATEGORY);
-      expect(catTag?.intValue).to.equal(2n);
+      assert.equal(catTag?.intValue, 2n);
    });
 
    it("throws an error on EC_OP_FAILED (invalid/uncreatable path), reporting the previous path kept in place", async () => {
@@ -88,10 +89,10 @@ describe("Categories.delete", () => {
 
       await categories.delete(2);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_DELETE_CATEGORY);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_DELETE_CATEGORY);
       const catTag = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CATEGORY);
-      expect(catTag?.intValue).to.equal(2n);
-      expect(catTag?.children).to.have.lengthOf(0);
+      assert.equal(catTag?.intValue, 2n);
+      assert.equal(catTag?.children.length, 0);
    });
 
    it("resolves on EC_OP_NOOP (an actual deletion)", async () => {
@@ -101,7 +102,7 @@ describe("Categories.delete", () => {
 
       await categories.delete(2);
 
-      expect(fake.sent[0]?.opcode).to.equal(ec.ECOpcode.EC_OP_DELETE_CATEGORY);
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_DELETE_CATEGORY);
    });
 
    it("throws the daemon's own reason on EC_OP_FAILED (amule-org/amule#1232: out-of-range index, index 0, or a malformed request)", async () => {

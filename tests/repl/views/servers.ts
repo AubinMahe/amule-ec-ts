@@ -1,4 +1,4 @@
-import * as ec from "../../../src/index.js";
+import type * as ec from "../../../src/index.js";
 
 export function printServer(server: ec.ServerInfo): void {
    console.log(`${server.name || "(unknown name)"}  [${server.ipPort}]`);

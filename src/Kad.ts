@@ -1,11 +1,12 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
+import type { ECConnection } from "./ECConnection.js";
 import { ECPacket } from "./ECPacket.js";
 import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECStringTag, ECUInt16Tag, ECUInt32Tag, packIPv4ToUint32 } from "./ECTags.js";
 import { assertEmptyOrHttpUrl } from "./ECValidation.js";
-import { KadLookupReport, decodeKadLookupReport } from "./KadLookups.js";
+import type { KadLookupReport } from "./KadLookups.js";
+import { decodeKadLookupReport } from "./KadLookups.js";
 
 const debug = debuglog("amule-ec:kad");
 

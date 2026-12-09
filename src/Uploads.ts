@@ -1,11 +1,12 @@
 import { debuglog } from "node:util";
-import { ECConnection } from "./ECConnection.js";
-import { ECFetchable } from "./ECFetchable.js";
+import type { ECConnection } from "./ECConnection.js";
+import type { ECFetchable } from "./ECFetchable.js";
 import { ECPacket } from "./ECPacket.js";
 import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
-import { ECTag, ECUInt8Tag, ECUInt32Tag, ECHash16Tag } from "./ECTags.js";
+import type { ECTag } from "./ECTags.js";
+import { ECUInt8Tag, ECUInt32Tag, ECHash16Tag } from "./ECTags.js";
 import { ipFromUint32 } from "./Update.js";
 
 const debug = debuglog("amule-ec:uploads");

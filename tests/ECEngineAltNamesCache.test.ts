@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -73,7 +74,7 @@ describe("alt-names cache population (Downloads.fetch()/DownloadTracker.apply() 
       );
       const authPasswd = await peer.readPacket();
       const hashTag = authPasswd.find(ec.ECTagNames.EC_TAG_PASSWD_HASH) as ec.ECHash16Tag;
-      expect(Buffer.from(hashTag.value)).to.deep.equal(Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
+      assert.deepEqual(Buffer.from(hashTag.value), Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_OK));
    }
 
@@ -110,10 +111,10 @@ describe("alt-names cache population (Downloads.fetch()/DownloadTracker.apply() 
             return req;
          }),
       ]);
-      expect(request.opcode).to.equal(ec.ECOpcode.EC_OP_GET_DLOAD_QUEUE);
+      assert.equal(request.opcode, ec.ECOpcode.EC_OP_GET_DLOAD_QUEUE);
 
       await ec.ECEngine.altNamesCache?.flush();
-      expect(ec.ECEngine.altNamesCache?.get("Movie.mkv")).to.deep.equal(["Movie.avi"]);
+      assert.deepEqual(ec.ECEngine.altNamesCache?.get("Movie.mkv"), ["Movie.avi"]);
    });
 
    it("fetch() does not cache a file that hasn't reached 75% complete yet", async () => {
@@ -139,7 +140,7 @@ describe("alt-names cache population (Downloads.fetch()/DownloadTracker.apply() 
       ]);
 
       await ec.ECEngine.altNamesCache?.flush();
-      expect(ec.ECEngine.altNamesCache?.get("Movie.mkv")).to.deep.equal([]);
+      assert.deepEqual(ec.ECEngine.altNamesCache?.get("Movie.mkv"), []);
    });
 
    it("DownloadTracker.apply() caches a push-notified file once it's past 75% complete", async () => {
@@ -160,7 +161,7 @@ describe("alt-names cache population (Downloads.fetch()/DownloadTracker.apply() 
       tracker.apply(notification);
 
       await ec.ECEngine.altNamesCache?.flush();
-      expect(ec.ECEngine.altNamesCache?.get("Series S01E01.mkv")).to.deep.equal(["Series.S01E01.mkv"]);
+      assert.deepEqual(ec.ECEngine.altNamesCache?.get("Series S01E01.mkv"), ["Series.S01E01.mkv"]);
    });
 
    it("ECEngine.altNamesCache is undefined when altNamesCachePath was never given - fetch() doesn't throw", async () => {
@@ -171,8 +172,8 @@ describe("alt-names cache population (Downloads.fetch()/DownloadTracker.apply() 
             return p;
          }),
       ]);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(ec.ECEngine.altNamesCache).to.be.undefined;
+
+      assert.equal(ec.ECEngine.altNamesCache, undefined);
 
       const downloads = new ec.Downloads(ec.ECEngine.connection);
       await Promise.all([
@@ -192,6 +193,6 @@ describe("alt-names cache population (Downloads.fetch()/DownloadTracker.apply() 
             peer.writePacket(reply);
          }),
       ]);
-      expect(downloads.files[0]?.name).to.equal("Movie.mkv");
+      assert.equal(downloads.files[0]?.name, "Movie.mkv");
    });
 });

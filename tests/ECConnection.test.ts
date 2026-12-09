@@ -1,4 +1,5 @@
-import { expect } from "chai";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import * as ec from "../src/index.js";
 import {
    startFakeEcServer,
@@ -26,7 +27,7 @@ async function acceptAuthentication(peer: FakeEcPeer): Promise<ec.ECPacket> {
    peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_SALT).add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_PASSWD_SALT, SALT)));
    const authPasswd = await peer.readPacket();
    const hashTag = authPasswd.find(ec.ECTagNames.EC_TAG_PASSWD_HASH) as ec.ECHash16Tag;
-   expect(Buffer.from(hashTag.value)).to.deep.equal(Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
+   assert.deepEqual(Buffer.from(hashTag.value), Buffer.from(computeSaltedHash(PASSWORD_HASH, SALT)));
    peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_OK));
    return authRequest;
 }
@@ -47,9 +48,9 @@ describe("ECConnection.authenticateWithHash", () => {
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_PROTOCOL_VERSION)).to.equal(true);
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CLIENT_NAME)).to.equal(true);
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY)).to.equal(false);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_PROTOCOL_VERSION), true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CLIENT_NAME), true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY), false);
    });
 
    it("adds EC_TAG_CAN_NOTIFY when localCapabilities.notify is set beforehand", async () => {
@@ -58,7 +59,7 @@ describe("ECConnection.authenticateWithHash", () => {
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY)).to.equal(true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_NOTIFY), true);
    });
 
    it("adds EC_TAG_CAN_MULTI_SEARCH when localCapabilities.multiSearch is set beforehand", async () => {
@@ -67,7 +68,7 @@ describe("ECConnection.authenticateWithHash", () => {
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_MULTI_SEARCH)).to.equal(true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_MULTI_SEARCH), true);
    });
 
    it("always adds EC_TAG_CAN_SHAREDDIRS_CONFIG, unlike every other capability, with no local flag to set", async () => {
@@ -75,7 +76,7 @@ describe("ECConnection.authenticateWithHash", () => {
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_SHAREDDIRS_CONFIG)).to.equal(true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_SHAREDDIRS_CONFIG), true);
    });
 
    it("sets remoteCapabilities.sharedDirsConfig purely from the echo, with no local flag gating it", async () => {
@@ -94,7 +95,7 @@ describe("ECConnection.authenticateWithHash", () => {
       );
       await authPromise;
 
-      expect(connection.remoteCapabilities.sharedDirsConfig).to.equal(true);
+      assert.equal(connection.remoteCapabilities.sharedDirsConfig, true);
    });
 
    it("always adds EC_TAG_CAN_SEARCH_LIST, unlike every other capability, with no local flag to set", async () => {
@@ -102,7 +103,7 @@ describe("ECConnection.authenticateWithHash", () => {
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_SEARCH_LIST)).to.equal(true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_SEARCH_LIST), true);
    });
 
    it("sets remoteCapabilities.searchList purely from the echo, with no local flag gating it", async () => {
@@ -119,7 +120,7 @@ describe("ECConnection.authenticateWithHash", () => {
       );
       await authPromise;
 
-      expect(connection.remoteCapabilities.searchList).to.equal(true);
+      assert.equal(connection.remoteCapabilities.searchList, true);
    });
 
    it("always adds EC_TAG_CAN_PARTIAL_UPDATE, unlike every other capability, with no local flag to set", async () => {
@@ -127,7 +128,7 @@ describe("ECConnection.authenticateWithHash", () => {
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_PARTIAL_UPDATE)).to.equal(true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_PARTIAL_UPDATE), true);
    });
 
    it("sets remoteCapabilities.partialUpdate purely from the echo, with no local flag gating it", async () => {
@@ -146,7 +147,7 @@ describe("ECConnection.authenticateWithHash", () => {
       );
       await authPromise;
 
-      expect(connection.remoteCapabilities.partialUpdate).to.equal(true);
+      assert.equal(connection.remoteCapabilities.partialUpdate, true);
    });
 
    it("always adds EC_TAG_CAN_CLIENT_HISTORY, unlike every other capability, with no local flag to set", async () => {
@@ -154,7 +155,7 @@ describe("ECConnection.authenticateWithHash", () => {
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(authRequest.has(ec.ECTagNames.EC_TAG_CAN_CLIENT_HISTORY)).to.equal(true);
+      assert.equal(authRequest.has(ec.ECTagNames.EC_TAG_CAN_CLIENT_HISTORY), true);
    });
 
    it("sets remoteCapabilities.clientHistory purely from the echo, with no local flag gating it", async () => {
@@ -173,7 +174,7 @@ describe("ECConnection.authenticateWithHash", () => {
       );
       await authPromise;
 
-      expect(connection.remoteCapabilities.clientHistory).to.equal(true);
+      assert.equal(connection.remoteCapabilities.clientHistory, true);
    });
 
    it("sets remoteCapabilities.multiSearch only when both requested and echoed back", async () => {
@@ -193,7 +194,7 @@ describe("ECConnection.authenticateWithHash", () => {
       );
       await authPromise;
 
-      expect(connection.remoteCapabilities.multiSearch).to.equal(true);
+      assert.equal(connection.remoteCapabilities.multiSearch, true);
    });
 
    it("decodes EC_TAG_SESSION_ID from AUTH_OK", async () => {
@@ -210,7 +211,7 @@ describe("ECConnection.authenticateWithHash", () => {
       );
       await authPromise;
 
-      expect(connection.sessionId).to.equal(0x1234_5678n);
+      assert.equal(connection.sessionId, 0x1234_5678n);
    });
 
    it("leaves sessionId undefined when AUTH_OK omits EC_TAG_SESSION_ID (older daemon)", async () => {
@@ -218,8 +219,7 @@ describe("ECConnection.authenticateWithHash", () => {
 
       await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai's getter-style assertion
-      expect(connection.sessionId).to.be.undefined;
+      assert.equal(connection.sessionId, undefined);
    });
 
    it("does not enable a remote capability the server echoed but we never requested", async () => {
@@ -238,7 +238,7 @@ describe("ECConnection.authenticateWithHash", () => {
       );
       await authPromise;
 
-      expect(connection.remoteCapabilities.largeTagCount).to.equal(false);
+      assert.equal(connection.remoteCapabilities.largeTagCount, false);
    });
 
    it("throws the daemon's reason on EC_OP_AUTH_FAIL", async () => {
@@ -282,8 +282,8 @@ describe("ECConnection.authenticateWithHash", () => {
          caught = error;
       }
 
-      expect(caught).to.be.instanceOf(ec.ECAuthenticationError);
-      expect((caught as Error).message).to.equal("Invalid password.");
+      assert.ok(caught instanceof ec.ECAuthenticationError);
+      assert.equal((caught as Error).message, "Invalid password.");
       await disconnected;
       await serverSawClose;
    });
@@ -307,11 +307,11 @@ describe("ECConnection.authenticateWithHash", () => {
          caught = error;
       }
 
-      expect(caught).to.be.instanceOf(ec.ECAuthenticationError);
-      const authErr = caught as ec.ECAuthenticationError;
-      expect(authErr.message).to.equal("Too many failed attempts.");
-      expect(authErr.reason).to.equal(ec.ECAuthFailReason.RATE_LIMITED);
-      expect(authErr.retryAfterSeconds).to.equal(300);
+      assert.ok(caught instanceof ec.ECAuthenticationError);
+      const authErr = caught;
+      assert.equal(authErr.message, "Too many failed attempts.");
+      assert.equal(authErr.reason, ec.ECAuthFailReason.RATE_LIMITED);
+      assert.equal(authErr.retryAfterSeconds, 300);
    });
 
    it("closes the connection when the handshake fails for any other reason, with a plain Error", async () => {
@@ -330,8 +330,8 @@ describe("ECConnection.authenticateWithHash", () => {
          caught = error;
       }
 
-      expect(caught).to.be.instanceOf(Error);
-      expect(caught).not.to.be.instanceOf(ec.ECAuthenticationError);
+      assert.ok(caught instanceof Error);
+      assert.ok(!(caught instanceof ec.ECAuthenticationError));
       await serverSawClose;
    });
 
@@ -365,17 +365,17 @@ describe("ECConnection modern SRP-6a and AEAD encryption", () => {
          connection.authenticateWithHash(PASSWORD_HASH),
       ]);
 
-      expect(authResult.cipherId).to.equal(ec.ECAEADCipherId.AES_128_GCM);
-      expect(connection.isEncrypted).to.equal(true);
+      assert.equal(authResult.cipherId, ec.ECAEADCipherId.AES_128_GCM);
+      assert.equal(connection.isEncrypted, true);
 
       // Verify encrypted roundtrip of an application request
       const replyPromise = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
       const clientPacket = await peer.readPacket();
-      expect(clientPacket.opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
+      assert.equal(clientPacket.opcode, ec.ECOpcode.EC_OP_NOOP);
 
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
       const reply = await replyPromise;
-      expect(reply.opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
+      assert.equal(reply.opcode, ec.ECOpcode.EC_OP_NOOP);
    });
 
    it("completes SRP-6a handshake with ChaCha20-Poly1305 and encrypts subsequent communication", async () => {
@@ -386,17 +386,17 @@ describe("ECConnection modern SRP-6a and AEAD encryption", () => {
          connection.authenticateWithHash(PASSWORD_HASH),
       ]);
 
-      expect(authResult.cipherId).to.equal(ec.ECAEADCipherId.CHACHA20_POLY1305);
-      expect(connection.isEncrypted).to.equal(true);
+      assert.equal(authResult.cipherId, ec.ECAEADCipherId.CHACHA20_POLY1305);
+      assert.equal(connection.isEncrypted, true);
 
       // Verify encrypted roundtrip of an application request
       const replyPromise = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
       const clientPacket = await peer.readPacket();
-      expect(clientPacket.opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
+      assert.equal(clientPacket.opcode, ec.ECOpcode.EC_OP_NOOP);
 
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
       const reply = await replyPromise;
-      expect(reply.opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
+      assert.equal(reply.opcode, ec.ECOpcode.EC_OP_NOOP);
    });
 
    it("requireEncryption rejects legacy server when server only offers legacy MD5 salt", async () => {
@@ -410,7 +410,7 @@ describe("ECConnection modern SRP-6a and AEAD encryption", () => {
       );
 
       await expectRejection(authPromise, /Server does not support encryption, but requireEncryption was set/);
-      expect(connection.isEncrypted).to.equal(false);
+      assert.equal(connection.isEncrypted, false);
    });
 
    it("rejects authentication when server SRP-6a M2 verification proof fails", async () => {
@@ -488,8 +488,8 @@ describe("ECConnection.send/receive", () => {
       await connection.send(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP).add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "hello")));
       const received = await peer.readPacket();
 
-      expect(received.opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
-      expect((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal("hello");
+      assert.equal(received.opcode, ec.ECOpcode.EC_OP_NOOP);
+      assert.equal((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, "hello");
    });
 
    it("compresses the body once localCapabilities.zlib is enabled", async () => {
@@ -502,7 +502,7 @@ describe("ECConnection.send/receive", () => {
       );
       const received = await peer.readPacket();
 
-      expect((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal("compressed");
+      assert.equal((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, "compressed");
    });
 
    it("always compresses an oversized body, even when preferNoZlib is set", async () => {
@@ -514,7 +514,7 @@ describe("ECConnection.send/receive", () => {
       await connection.send(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP).add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, bigValue)));
       const received = await peer.readPacket();
 
-      expect((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal(bigValue);
+      assert.equal((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, bigValue);
    });
 
    it("decodes a compressed reply from the server", async () => {
@@ -527,7 +527,7 @@ describe("ECConnection.send/receive", () => {
       });
       const received = await receivePromise;
 
-      expect((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal("zipped");
+      assert.equal((received.find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, "zipped");
    });
 });
 
@@ -553,18 +553,18 @@ describe("ECConnection.request", () => {
    it("defaults to a 30 s timeout", async () => {
       const { connection } = await connectPeer(server);
 
-      expect(ec.ECConnection.DEFAULT_REQUEST_TIMEOUT_MS).to.equal(30_000);
-      expect(connection.requestTimeoutMs).to.equal(30_000);
+      assert.equal(ec.ECConnection.DEFAULT_REQUEST_TIMEOUT_MS, 30_000);
+      assert.equal(connection.requestTimeoutMs, 30_000);
    });
 
    it("sends the packet and resolves with the daemon's reply", async () => {
       const { connection, peer } = await connectPeer(server);
 
       const reply = connection.request(message("question"));
-      expect(textOf(await peer.readPacket())).to.equal("question");
+      assert.equal(textOf(await peer.readPacket()), "question");
       peer.writePacket(message("answer"));
 
-      expect(textOf(await reply)).to.equal("answer");
+      assert.equal(textOf(await reply), "answer");
    });
 
    it("runs concurrent requests one at a time, each getting its own reply", async () => {
@@ -572,20 +572,20 @@ describe("ECConnection.request", () => {
 
       const first = connection.request(message("first"));
       const second = connection.request(message("second"));
-      expect(textOf(await peer.readPacket())).to.equal("first");
+      assert.equal(textOf(await peer.readPacket()), "first");
       let bytesBeforeFirstReply = 0;
       peer.socket.on("data", (chunk: Buffer) => {
          bytesBeforeFirstReply += chunk.length;
       });
       await sleep(100);
-      expect(bytesBeforeFirstReply).to.equal(0);
+      assert.equal(bytesBeforeFirstReply, 0);
 
       peer.writePacket(message("reply to first"));
-      expect(textOf(await first)).to.equal("reply to first");
-      expect(textOf(await peer.readPacket())).to.equal("second");
+      assert.equal(textOf(await first), "reply to first");
+      assert.equal(textOf(await peer.readPacket()), "second");
       peer.writePacket(message("reply to second"));
 
-      expect(textOf(await second)).to.equal("reply to second");
+      assert.equal(textOf(await second), "reply to second");
    });
 
    it("times out when the daemon does not reply, and closes the connection", async () => {
@@ -637,10 +637,10 @@ describe("ECConnection.request", () => {
       const early = connection.request(message("early"));
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(secondPeer)]);
 
-      expect(authRequest.opcode).to.equal(ec.ECOpcode.EC_OP_AUTH_REQ);
-      expect(textOf(await secondPeer.readPacket())).to.equal("early");
+      assert.equal(authRequest.opcode, ec.ECOpcode.EC_OP_AUTH_REQ);
+      assert.equal(textOf(await secondPeer.readPacket()), "early");
       secondPeer.writePacket(message("late but fine"));
-      expect(textOf(await early)).to.equal("late but fine");
+      assert.equal(textOf(await early), "late but fine");
    });
 
    it("waits for as long as it takes when requestTimeoutMs is Infinity", async () => {
@@ -652,7 +652,7 @@ describe("ECConnection.request", () => {
       await sleep(150);
       peer.writePacket(message("finally"));
 
-      expect(textOf(await reply)).to.equal("finally");
+      assert.equal(textOf(await reply), "finally");
    });
 });
 
@@ -677,7 +677,7 @@ describe("ECConnection.send request size limit", () => {
       await connection.send(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
 
       // The server reads the small packet next: nothing of the refused one was written.
-      expect((await peer.readPacket()).tags).to.have.lengthOf(0);
+      assert.equal((await peer.readPacket()).tags.length, 0);
    });
 });
 
@@ -695,10 +695,10 @@ describe("ECConnection receive-side packet size limit", () => {
    it("defaults to 16 MiB unauthenticated and 256 MiB authenticated", async () => {
       const { connection } = await connectPeer(server);
 
-      expect(ec.ECConnection.DEFAULT_MAX_PACKET_BYTES_UNAUTHENTICATED).to.equal(16 * 1024 * 1024);
-      expect(ec.ECConnection.DEFAULT_MAX_PACKET_BYTES_AUTHENTICATED).to.equal(256 * 1024 * 1024);
-      expect(connection.maxPacketBytesUnauthenticated).to.equal(16 * 1024 * 1024);
-      expect(connection.maxPacketBytesAuthenticated).to.equal(256 * 1024 * 1024);
+      assert.equal(ec.ECConnection.DEFAULT_MAX_PACKET_BYTES_UNAUTHENTICATED, 16 * 1024 * 1024);
+      assert.equal(ec.ECConnection.DEFAULT_MAX_PACKET_BYTES_AUTHENTICATED, 256 * 1024 * 1024);
+      assert.equal(connection.maxPacketBytesUnauthenticated, 16 * 1024 * 1024);
+      assert.equal(connection.maxPacketBytesAuthenticated, 256 * 1024 * 1024);
    });
 
    it("aborts the connection on an oversized announced body, before reading any of it", async () => {
@@ -722,7 +722,7 @@ describe("ECConnection receive-side packet size limit", () => {
       const reply = connection.receive();
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP).add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "small")));
 
-      expect(((await reply).find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal("small");
+      assert.equal(((await reply).find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, "small");
    });
 
    it("applies the higher authenticated bound once the handshake has completed, and the lower one again after reconnect()", async () => {
@@ -734,7 +734,7 @@ describe("ECConnection receive-side packet size limit", () => {
 
       const authenticatedReply = connection.receive();
       firstPeer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP).add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, bigValue)));
-      expect(((await authenticatedReply).find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal(bigValue);
+      assert.equal(((await authenticatedReply).find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, bigValue);
 
       const disconnected = new Promise<void>((resolve) => {
          connection.once("disconnected", resolve);
@@ -765,8 +765,8 @@ describe("ECConnection receive-side decompression", () => {
    it("defaults maxInflatedBytes to 256 MiB", async () => {
       const { connection } = await connectPeer(server);
 
-      expect(ec.ECConnection.DEFAULT_MAX_INFLATED_BYTES).to.equal(256 * 1024 * 1024);
-      expect(connection.maxInflatedBytes).to.equal(256 * 1024 * 1024);
+      assert.equal(ec.ECConnection.DEFAULT_MAX_INFLATED_BYTES, 256 * 1024 * 1024);
+      assert.equal(connection.maxInflatedBytes, 256 * 1024 * 1024);
    });
 
    it("rejects a compressed packet when zlib was never negotiated on this connection", async () => {
@@ -826,10 +826,10 @@ describe("ECConnection receive-side tag tree limits", () => {
    it("defaults to a 32-level depth and a 2,000,000-tag count", async () => {
       const { connection } = await connectPeer(server);
 
-      expect(ec.ECConnection.DEFAULT_MAX_TAG_DEPTH).to.equal(32);
-      expect(ec.ECConnection.DEFAULT_MAX_TAG_COUNT).to.equal(2_000_000);
-      expect(connection.maxTagDepth).to.equal(32);
-      expect(connection.maxTagCount).to.equal(2_000_000);
+      assert.equal(ec.ECConnection.DEFAULT_MAX_TAG_DEPTH, 32);
+      assert.equal(ec.ECConnection.DEFAULT_MAX_TAG_COUNT, 2_000_000);
+      assert.equal(connection.maxTagDepth, 32);
+      assert.equal(connection.maxTagCount, 2_000_000);
    });
 
    it("aborts the connection on a tag tree nested past maxTagDepth", async () => {
@@ -853,7 +853,7 @@ describe("ECConnection receive-side tag tree limits", () => {
       const reply = connection.receive();
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP).add(nest(5)));
 
-      expect((await reply).tags).to.have.lengthOf(1);
+      assert.equal((await reply).tags.length, 1);
    });
 
    it("aborts the connection past maxTagCount, siblings included in the same total as their parent", async () => {
@@ -887,7 +887,7 @@ describe("ECConnection.readOnly", () => {
    it("defaults to false", async () => {
       const { connection } = await connectPeer(server);
 
-      expect(connection.readOnly).to.equal(false);
+      assert.equal(connection.readOnly, false);
    });
 
    it("refuses a mutating opcode via send(), before writing anything, and the connection stays usable", async () => {
@@ -901,7 +901,7 @@ describe("ECConnection.readOnly", () => {
       await connection.send(new ec.ECPacket(ec.ECOpcode.EC_OP_GET_DLOAD_QUEUE));
 
       // The server reads the allowed packet next: nothing of the refused one was written.
-      expect((await peer.readPacket()).opcode).to.equal(ec.ECOpcode.EC_OP_GET_DLOAD_QUEUE);
+      assert.equal((await peer.readPacket()).opcode, ec.ECOpcode.EC_OP_GET_DLOAD_QUEUE);
    });
 
    it("refuses a mutating opcode via request() too - the same send() underneath", async () => {
@@ -919,12 +919,12 @@ describe("ECConnection.readOnly", () => {
       connection.readOnly = true;
 
       const [, authRequest] = await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
-      expect(authRequest.opcode).to.equal(ec.ECOpcode.EC_OP_AUTH_REQ);
+      assert.equal(authRequest.opcode, ec.ECOpcode.EC_OP_AUTH_REQ);
 
       const reply = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_GET_SERVER_LIST));
-      expect((await peer.readPacket()).opcode).to.equal(ec.ECOpcode.EC_OP_GET_SERVER_LIST);
+      assert.equal((await peer.readPacket()).opcode, ec.ECOpcode.EC_OP_GET_SERVER_LIST);
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_SERVER_LIST));
-      expect((await reply).opcode).to.equal(ec.ECOpcode.EC_OP_SERVER_LIST);
+      assert.equal((await reply).opcode, ec.ECOpcode.EC_OP_SERVER_LIST);
    });
 
    it("classifies every opcode this library ever sends as exactly one of read-only or mutating", () => {
@@ -950,10 +950,10 @@ describe("ECConnection.readOnly", () => {
       ];
 
       for (const opcode of readOnlySample) {
-         expect(ec.ECConnection.READ_ONLY_OPCODES.has(opcode), `expected 0x${opcode.toString(16)} to be read-only`).to.equal(true);
+         assert.equal(ec.ECConnection.READ_ONLY_OPCODES.has(opcode), true, `expected 0x${opcode.toString(16)} to be read-only`);
       }
       for (const opcode of mutatingSample) {
-         expect(ec.ECConnection.READ_ONLY_OPCODES.has(opcode), `expected 0x${opcode.toString(16)} to be mutating`).to.equal(false);
+         assert.equal(ec.ECConnection.READ_ONLY_OPCODES.has(opcode), false, `expected 0x${opcode.toString(16)} to be mutating`);
       }
    });
 });
@@ -972,11 +972,11 @@ describe("ECConnection.minRequestIntervalMs", () => {
    it("defaults to 0 (no pacing)", async () => {
       const { connection } = await connectPeer(server);
 
-      expect(ec.ECConnection.DEFAULT_MIN_REQUEST_INTERVAL_MS).to.equal(0);
-      expect(connection.minRequestIntervalMs).to.equal(0);
+      assert.equal(ec.ECConnection.DEFAULT_MIN_REQUEST_INTERVAL_MS, 0);
+      assert.equal(connection.minRequestIntervalMs, 0);
    });
 
-   it("does not delay the very first request() even when set", async () => {
+   it("does not delay the very first request() even when set", { timeout: 3_000 }, async () => {
       const { connection, peer } = await connectPeer(server);
       connection.minRequestIntervalMs = 1_000;
 
@@ -986,37 +986,41 @@ describe("ECConnection.minRequestIntervalMs", () => {
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_SERVER_LIST));
       await reply;
 
-      expect(Date.now() - start).to.be.lessThan(300);
-   }).timeout(3_000);
+      assert.ok(Date.now() - start < 300);
+   });
 
-   it("delays the start of the next request() until minRequestIntervalMs has passed since the previous one started", async () => {
-      const { connection, peer } = await connectPeer(server);
-      connection.minRequestIntervalMs = 300;
+   it(
+      "delays the start of the next request() until minRequestIntervalMs has passed since the previous one started",
+      { timeout: 3_000 },
+      async () => {
+         const { connection, peer } = await connectPeer(server);
+         connection.minRequestIntervalMs = 300;
 
-      const firstStart = Date.now();
-      const firstReply = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_GET_SERVER_LIST));
-      await peer.readPacket();
-      peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_SERVER_LIST));
-      await firstReply;
+         const firstStart = Date.now();
+         const firstReply = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_GET_SERVER_LIST));
+         await peer.readPacket();
+         peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_SERVER_LIST));
+         await firstReply;
 
-      const secondReply = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_GET_SERVER_LIST));
-      await peer.readPacket();
-      const secondPacketReceivedAt = Date.now();
-      peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_SERVER_LIST));
-      await secondReply;
+         const secondReply = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_GET_SERVER_LIST));
+         await peer.readPacket();
+         const secondPacketReceivedAt = Date.now();
+         peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_SERVER_LIST));
+         await secondReply;
 
-      expect(secondPacketReceivedAt - firstStart).to.be.at.least(270);
-   }).timeout(3_000);
+         assert.ok(secondPacketReceivedAt - firstStart >= 270);
+      },
+   );
 
-   it("never paces the authentication handshake, however high minRequestIntervalMs is set", async () => {
+   it("never paces the authentication handshake, however high minRequestIntervalMs is set", { timeout: 3_000 }, async () => {
       const { connection, peer } = await connectPeer(server);
       connection.minRequestIntervalMs = 2_000;
 
       const start = Date.now();
       await Promise.all([connection.authenticateWithHash(PASSWORD_HASH), acceptAuthentication(peer)]);
 
-      expect(Date.now() - start).to.be.lessThan(500);
-   }).timeout(3_000);
+      assert.ok(Date.now() - start < 500);
+   });
 });
 
 describe("ECConnection non-loopback host", () => {
@@ -1024,7 +1028,7 @@ describe("ECConnection non-loopback host", () => {
       const server = await startFakeEcServer();
       const { connection } = await connectPeer(server);
 
-      expect(connection.allowNonLoopback).to.equal(false);
+      assert.equal(connection.allowNonLoopback, false);
 
       await server.close();
    });
@@ -1048,7 +1052,7 @@ describe("ECConnection non-loopback host", () => {
 
       const [connection] = await Promise.all([ec.ECConnection.connect("LOCALHOST", server.port), server.nextPeer()]);
 
-      expect(connection).to.be.instanceOf(ec.ECConnection);
+      assert.ok(connection instanceof ec.ECConnection);
       connection.close();
       await server.close();
    });
@@ -1065,42 +1069,56 @@ describe("ECConnection.connect()/reconnect() connect timeout", () => {
       const server = await startFakeEcServer();
       const { connection } = await connectPeer(server);
 
-      expect(ec.ECConnection.DEFAULT_CONNECT_TIMEOUT_MS).to.equal(10_000);
-      expect(connection.connectTimeoutMs).to.equal(10_000);
+      assert.equal(ec.ECConnection.DEFAULT_CONNECT_TIMEOUT_MS, 10_000);
+      assert.equal(connection.connectTimeoutMs, 10_000);
 
       await server.close();
    });
 
-   it("gives up connecting to an address that never answers, instead of waiting for the OS's own TCP timeout", async () => {
-      // 192.0.2.1 is in the TEST-NET-1 range (RFC 5737), reserved for documentation and testing,
-      // and already this project's own convention for a placeholder IP elsewhere in the tests -
-      // confirmed in this environment that a connection to it gets no "connect" and no "error"
-      // at all, so only the timeout below ever settles this promise.
-      // Non-loopback, so allowNonLoopback: true is required for the attempt to even start - see
-      // the "ECConnection non-loopback host" describe block for that check on its own.
-      await expectRejection(
-         ec.ECConnection.connect("192.0.2.1", 4712, 300, true),
-         /Could not connect to 192\.0\.2\.1:4712 within 300 ms\./,
-      );
-   }).timeout(3_000);
+   it(
+      "gives up connecting to an address that never answers, instead of waiting for the OS's own TCP timeout",
+      { timeout: 3_000 },
+      async () => {
+         // 192.0.2.1 is in the TEST-NET-1 range (RFC 5737), reserved for documentation and testing,
+         // and already this project's own convention for a placeholder IP elsewhere in the tests -
+         // confirmed in this environment that a connection to it gets no "connect" and no "error"
+         // at all, so only the timeout below ever settles this promise.
+         // Non-loopback, so allowNonLoopback: true is required for the attempt to even start - see
+         // the "ECConnection non-loopback host" describe block for that check on its own.
+         await expectRejection(
+            ec.ECConnection.connect("192.0.2.1", 4712, 300, true),
+            /Could not connect to 192\.0\.2\.1:4712 within 300 ms\./,
+         );
+      },
+   );
 
-   it("reconnect() reuses the connectTimeoutMs/allowNonLoopback connect() was given, without repeating them", async () => {
-      const server = await startFakeEcServer();
-      const { connection, peer: firstPeer } = await connectPeer(server);
-      // connect() above used the defaults (10 s, loopback-only); lower/flip them directly, the
-      // same effect passing the third/fourth arguments to connect() would have had from the start.
-      connection.connectTimeoutMs = 300;
-      connection.allowNonLoopback = true;
-      const disconnected = new Promise<void>((resolve) => {
-         connection.once("disconnected", resolve);
-      });
-      firstPeer.socket.destroy();
-      await disconnected;
+   it(
+      "reconnect() reuses the connectTimeoutMs/allowNonLoopback connect() was given, without repeating them",
+      { timeout: 3_000 },
+      async () => {
+         const server = await startFakeEcServer();
+         try {
+            const { connection, peer: firstPeer } = await connectPeer(server);
+            // connect() above used the defaults (10 s, loopback-only); lower/flip them directly,
+            // the same effect passing the third/fourth arguments to connect() would have had from
+            // the start.
+            connection.connectTimeoutMs = 300;
+            connection.allowNonLoopback = true;
+            const disconnected = new Promise<void>((resolve) => {
+               connection.once("disconnected", resolve);
+            });
+            firstPeer.socket.destroy();
+            await disconnected;
 
-      await expectRejection(connection.reconnect("192.0.2.1", 4712), /Could not connect to 192\.0\.2\.1:4712 within 300 ms\./);
-
-      await server.close();
-   }).timeout(3_000);
+            await expectRejection(
+               connection.reconnect("192.0.2.1", 4712),
+               /Could not connect to 192\.0\.2\.1:4712 within 300 ms\./,
+            );
+         } finally {
+            await server.close();
+         }
+      },
+   );
 });
 
 describe("ECConnection disconnect/reconnect", () => {
@@ -1140,7 +1158,7 @@ describe("ECConnection disconnect/reconnect", () => {
       // Proves the new socket is genuinely wired for both directions, not just authenticated.
       await connection.send(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
       const afterReconnect = await secondPeer.readPacket();
-      expect(afterReconnect.opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
+      assert.equal(afterReconnect.opcode, ec.ECOpcode.EC_OP_NOOP);
    });
 
    it("close() ends the socket, observed by the server as 'end'", async () => {
@@ -1152,7 +1170,7 @@ describe("ECConnection disconnect/reconnect", () => {
       connection.close();
 
       await ended;
-      expect(peer.socket.readableEnded).to.equal(true);
+      assert.equal(peer.socket.readableEnded, true);
    });
 
    it(
@@ -1175,7 +1193,7 @@ describe("ECConnection disconnect/reconnect", () => {
          peer.socket.destroy();
          await new Promise((resolve) => setTimeout(resolve, 50));
 
-         expect(disconnectedFired).to.equal(false);
+         assert.equal(disconnectedFired, false);
       },
    );
 });
@@ -1209,7 +1227,7 @@ describe("ECConnection error containment", () => {
       const reply = connection.receive();
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP).add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "still alive")));
 
-      expect(((await reply).find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value).to.equal("still alive");
+      assert.equal(((await reply).find(ec.ECTagNames.EC_TAG_STRING) as ec.ECStringTag).value, "still alive");
    });
 
    it("still calls the other 'notification' listeners when one throws", async () => {
@@ -1229,7 +1247,7 @@ describe("ECConnection error containment", () => {
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
       await secondListenerCalled;
 
-      expect(calls).to.deep.equal(["first", "second"]);
+      assert.deepEqual(calls, ["first", "second"]);
    });
 
    it("tears the connection down when a packet cannot be decoded, instead of leaving it half-alive", async () => {
@@ -1280,8 +1298,8 @@ describe("ECConnection.reconnect() on a still-open socket", () => {
       const reply = connection.receive();
       secondPeer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
 
-      expect((await reply).opcode).to.equal(ec.ECOpcode.EC_OP_NOOP);
-      expect(disconnectedFired).to.equal(false);
+      assert.equal((await reply).opcode, ec.ECOpcode.EC_OP_NOOP);
+      assert.equal(disconnectedFired, false);
    });
 
    it("rejects a receive() still pending on the replaced socket", async () => {

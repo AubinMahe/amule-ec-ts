@@ -28,7 +28,7 @@ if (debugTopics) {
    env.NODE_DEBUG = debugTopics;
 }
 
-const child = spawn("node", ["--import", "tsx", "tests/repl/main.ts"], {
+const child = spawn("node", ["dist-tests/tests/repl/main.js"], {
    stdio: ["pipe", "inherit", "inherit"],
    env,
 });

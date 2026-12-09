@@ -1,8 +1,11 @@
 *.tgz
 *.tsbuildinfo
+.coverage-raw-node/
+.tsbuild/
 commit-message.md
 coverage/
 dist/
+dist-tests/
 node_modules/
 statsgraphs-dump.txt
 test-results/
