@@ -176,10 +176,31 @@ describe("SharedFiles.reload", () => {
       assert.equal(fake.sent[0]?.tags.length, 0);
    });
 
-   it("throws when the daemon replies with anything other than EC_OP_NOOP", async () => {
+   it("sends EC_TAG_SHAREDDIR when folderPath is provided (#2839)", async () => {
       const fake = createFakeConnection();
       const sharedFiles = new ec.SharedFiles(fake.connection);
-      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED));
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+
+      await sharedFiles.reload("/media/music");
+
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_SHAREDFILES_RELOAD);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_SHAREDDIR)?.stringValue, "/media/music");
+   });
+
+   it("throws the daemon's reason on EC_OP_FAILED (folder not shared, #2839)", async () => {
+      const fake = createFakeConnection();
+      const sharedFiles = new ec.SharedFiles(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED);
+      reply.add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "Folder is not shared."));
+      fake.queueReply(reply);
+
+      await expectRejection(sharedFiles.reload("/unshared"), /Folder is not shared/);
+   });
+
+   it("throws when the daemon replies with an unexpected opcode", async () => {
+      const fake = createFakeConnection();
+      const sharedFiles = new ec.SharedFiles(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_STRINGS));
 
       await expectRejection(sharedFiles.reload(), /EC_OP_NOOP/);
    });

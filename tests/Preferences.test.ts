@@ -970,6 +970,7 @@ describe("Preferences.getCoreTweaks", () => {
                new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "General"),
             ]),
             new ec.ECUInt16Tag(ec.ECTagNames.EC_TAG_CORETW_KAD_MAX_SERVED_BUDDIES, 8),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_CORETW_LOG_LEVEL, ec.ECLogLevel.WARN),
          ]),
       );
       fake.queueReply(reply);
@@ -992,6 +993,7 @@ describe("Preferences.getCoreTweaks", () => {
          debugCategories: ["General", "Kad"],
          debugCategoriesEnabled: ["General"],
          kadMaxServedBuddies: 8,
+         logLevel: ec.ECLogLevel.WARN,
       });
    });
 });
@@ -1016,8 +1018,37 @@ describe("Preferences.setCoreTweaks", () => {
       const section = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_CORETWEAKS);
 
       assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_CORETW_VERBOSE), undefined);
+      assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_CORETW_LOG_LEVEL), undefined);
       assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_CORETW_MAX_CONN_PER_FIVE), 8n);
       assert.equal(section?.childInt(ec.ECTagNames.EC_TAG_CORETW_SRV_KEEPALIVE_TIMEOUT), 300000n);
+   });
+
+   it("encodes EC_TAG_CORETW_LOG_LEVEL and mirrors VERBOSE only at DEBUG", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+
+      const base: ec.CoreTweaksPrefs = {
+         maxConnPerFive: 5,
+         verbose: true,
+         fileBufferSize: 300000,
+         uploadQueueSize: 3000,
+         serverKeepAliveTimeoutMs: 600000,
+         kadMaxSourceSearches: 2,
+         kadSourceReaskMs: 120000,
+         sourceReaskMs: 180000,
+      };
+
+      await preferences.setCoreTweaks({ ...base, logLevel: ec.ECLogLevel.WARN });
+      const warnSection = fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_CORETWEAKS);
+      assert.equal(warnSection?.childInt(ec.ECTagNames.EC_TAG_CORETW_LOG_LEVEL), BigInt(ec.ECLogLevel.WARN));
+      assert.equal(warnSection?.findChild(ec.ECTagNames.EC_TAG_CORETW_VERBOSE), undefined);
+
+      await preferences.setCoreTweaks({ ...base, verbose: false, logLevel: ec.ECLogLevel.DEBUG });
+      const debugSection = fake.sent[1]?.find(ec.ECTagNames.EC_TAG_PREFS_CORETWEAKS);
+      assert.equal(debugSection?.childInt(ec.ECTagNames.EC_TAG_CORETW_LOG_LEVEL), BigInt(ec.ECLogLevel.DEBUG));
+      assert.notEqual(debugSection?.findChild(ec.ECTagNames.EC_TAG_CORETW_VERBOSE), undefined);
    });
 
    it("throws a generic error on any unexpected opcode", async () => {
@@ -1131,5 +1162,57 @@ describe("Preferences URL fields", () => {
       }
 
       assert.equal(fake.sent.length, 0);
+   });
+});
+
+describe("Preferences.setConnections bindAddress validation (#2776)", () => {
+   const baseConnections: ec.ConnectionsPrefs = {
+      maxGraphUploadRate: 100,
+      maxGraphDownloadRate: 500,
+      maxUpload: 80,
+      maxDownload: 400,
+      slotAllocation: 10,
+      tcpPort: 4662,
+      udpPort: 4672,
+      udpDisabled: false,
+      maxSourcesPerFile: 300,
+      maxConnections: 500,
+      autoConnect: true,
+      reconnect: true,
+      networkEd2k: true,
+      networkKademlia: true,
+      bindAddress: "",
+      bindInterface: "",
+      proxy: {
+         enabled: false,
+         type: ec.ECProxyType.NONE,
+         host: "",
+         port: 0,
+         enablePassword: false,
+         userName: "",
+         password: "",
+      },
+      upnpEnabled: false,
+      upnpTcpPort: 50000,
+   };
+
+   it("rejects IPv6 literals without sending a request", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+
+      await expectRejection(preferences.setConnections({ ...baseConnections, bindAddress: "::1" }), /IPv6/);
+      await expectRejection(preferences.setConnections({ ...baseConnections, bindAddress: "[2001:db8::1]" }), /IPv6/);
+      assert.equal(fake.sent.length, 0);
+   });
+
+   it("accepts IPv4 addresses and hostnames", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+
+      await preferences.setConnections({ ...baseConnections, bindAddress: "127.0.0.1" });
+      await preferences.setConnections({ ...baseConnections, bindAddress: "nas.local" });
+      assert.equal(fake.sent.length, 2);
    });
 });

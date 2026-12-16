@@ -7,6 +7,31 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
+## [4.4.0] - 2026-12-16
+
+### Added
+
+- Runtime log level (`EC_TAG_CORETW_LOG_LEVEL`, `0x1d0e`, aMule #2819): exported `ECLogLevel` (`DEBUG`, `INFO`, `WARN`, `ERROR`),
+  decoded and encoded `CoreTweaksPrefs.logLevel` in `Preferences` (mirroring legacy `EC_TAG_CORETW_VERBOSE` only at `DEBUG`), and
+  displayed it in the REPL preferences view.
+- Single-folder shared files reload (aMule #2839): added optional `folderPath` parameter to `SharedFiles.reload()` sending
+  `EC_TAG_SHAREDDIR` on `EC_OP_SHAREDFILES_RELOAD` and surfacing the daemon's `EC_OP_FAILED` reason.
+- IPv6 advertising status & Kad/Buddy telemetry in `Status`: exported `ECIPv6AdvertisingState` (`EC_TAG_IPV6_STATE`, #2717), decoded
+  `ipv6PublicIp` (`EC_TAG_IPV6_PUBLIC_IP`), `buddyServed`/`buddyServedLimit` (`EC_TAG_STATS_BUDDY_SERVED*`, #2457), and opt-in
+  `kadDistribution` (`StatusFetchOptions.includeKadDistribution`, `EC_TAG_STATS_KAD_DISTRIBUTION`, #1743).
+- Client IPv6 & source routing in `Update`: decoded and incrementally merged `userIpv6` (#2598), `sourceOriginMask` (#2495),
+  `contactRoute` (#2495), `connectionRoute` (#2561), and `nextAskAt` (#2551) on `ClientUpdate`.
+- `ServerUpdateBusyError` in `Servers.updateFromUrl()` for `EC_OP_FAILED` carrying `EC_TAG_SERVER_UPDATE_BUSY` (#1923).
+- `KnownSearchParams` and `KnownSearch.params`/`statusText` in `Search.list()` decoding all 11 echoed search filter tags and
+  `EC_TAG_SEARCH_STATUS` from `EC_OP_SEARCH_LIST`.
+- Complete `ECTagNames` enum parity with upstream `ECCodes.abstract` (`109fe1b4b`, 34 new tags added).
+- Live smoke test script (`scripts/smoke-test.mjs`, exposed via `npm run smoke-test`).
+
+### Changed
+
+- Validation: `Preferences.setConnections()` now rejects IPv6 literals (`:`, `[`, `]`) in `bindAddress` (`assertNotIPv6BindAddress`,
+  matching aMule #2776), and `Categories.create()` documents and tests the 99-category limit (#2766).
+
 ## [4.3.4] - 2026-12-16
 
 ### Added

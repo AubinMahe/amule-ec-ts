@@ -44,6 +44,16 @@ describe("Categories.create", () => {
 
       await expectRejection(categories.create("Videos", "/videos"), /index #1.*using "\/home\/user\/Incoming" instead/);
    });
+
+   it("throws the daemon's reason on EC_OP_FAILED when the 99-category limit is reached (#2766)", async () => {
+      const fake = createFakeConnection();
+      const categories = new ec.Categories(fake.connection);
+      const failure = new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED);
+      failure.add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "Only 99 categories are supported."));
+      fake.queueReply(failure);
+
+      await expectRejection(categories.create("Cat100", "/cat100"), /Only 99 categories are supported/);
+   });
 });
 
 describe("Categories.update", () => {

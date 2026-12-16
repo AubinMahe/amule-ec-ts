@@ -335,4 +335,51 @@ describe("Update.fetch", () => {
       assert.equal(update.friends[0]?.name, "Alice");
       assert.equal(update.friends[0]?.linkedClientEcid, 99n);
    });
+
+   it("decodes and merges client IPv6, routing, origin mask, and nextAskAt fields (#2495/#2551/#2561/#2598)", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.partialUpdate = true;
+      const update = new ec.Update(fake.connection);
+
+      const firstReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
+      firstReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_CLIENT, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT, 77, [
+               new ec.ECStringTag(ec.ECTagNames.EC_TAG_CLIENT_USER_IPV6, "2001:db8::77"),
+               new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT_FROM_MASK, 0x05),
+               new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_CLIENT_CONTACT_ROUTE, 0x12),
+               new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_CLIENT_CONNECTION_ROUTE, 0x51),
+               new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_CLIENT_NEXT_ASK_AT, 1_765_000_000n),
+            ]),
+         ]),
+      );
+      fake.queueReply(firstReply);
+      await update.fetch();
+
+      const first = update.clients[0];
+      assert.equal(first?.userIpv6, "2001:db8::77");
+      assert.equal(first?.sourceOriginMask, 0x05);
+      assert.equal(first?.contactRoute, 0x12);
+      assert.equal(first?.connectionRoute, 0x51);
+      assert.equal(first?.nextAskAt, 1_765_000_000n);
+
+      // Partial incremental update changing only nextAskAt preserves the rest
+      const secondReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
+      secondReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_CLIENT, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT, 77, [
+               new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_CLIENT_NEXT_ASK_AT, 1_765_000_600n),
+            ]),
+         ]),
+      );
+      fake.queueReply(secondReply);
+      await update.fetch();
+
+      const merged = update.clients[0];
+      assert.equal(merged?.userIpv6, "2001:db8::77");
+      assert.equal(merged?.sourceOriginMask, 0x05);
+      assert.equal(merged?.contactRoute, 0x12);
+      assert.equal(merged?.connectionRoute, 0x51);
+      assert.equal(merged?.nextAskAt, 1_765_000_600n);
+   });
 });

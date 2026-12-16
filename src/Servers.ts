@@ -25,6 +25,20 @@ export enum ServerPriority {
 }
 
 /**
+ * Thrown by `Servers.updateFromUrl()` when the daemon refuses the request
+ * with `EC_OP_FAILED` carrying `EC_TAG_SERVER_UPDATE_BUSY` (0x0513, aMule
+ * #1923) because a `server.met` download is already in progress.
+ */
+export class ServerUpdateBusyError extends Error {
+   public readonly busy = true;
+
+   public constructor(message: string) {
+      super(message);
+      this.name = "ServerUpdateBusyError";
+   }
+}
+
+/**
  * One EC_TAG_SERVER entry from an EC_OP_SERVER_LIST reply.
  *
  * Confirmed against
@@ -299,6 +313,16 @@ export class Servers implements ECFetchable {
       const request = new ECPacket(ECOpcode.EC_OP_SERVER_UPDATE_FROM_URL);
       request.add(new ECStringTag(ECTagNames.EC_TAG_SERVERS_UPDATE_URL, url));
       const reply = await this.connection.request(request);
+      if (reply.opcode === ECOpcode.EC_OP_FAILED) {
+         const reason = reply.find(ECTagNames.EC_TAG_STRING)?.stringValue;
+         const busyTag = reply.find(ECTagNames.EC_TAG_SERVER_UPDATE_BUSY);
+         if (busyTag !== undefined && busyTag.intValue !== 0n) {
+            throw new ServerUpdateBusyError(reason ?? "Server list update already in progress.");
+         }
+         if (reason !== undefined) {
+            throw new Error(reason);
+         }
+      }
       if (reply.opcode !== ECOpcode.EC_OP_NOOP) {
          throw new Error(`Expected EC_OP_NOOP, received opcode 0x${reply.opcode.toString(16)}.`);
       }

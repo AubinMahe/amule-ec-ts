@@ -25,6 +25,21 @@ export function assertEmptyOrHttpUrl(url: string): void {
 }
 
 /**
+ * Refuses an IPv6 address in `EC_TAG_CONN_BIND_ADDRESS` ("Bind local address
+ * to IP", `/eMule/Address`), which only accepts an empty string, an IPv4
+ * address, or a hostname - confirmed against aMule #2776 (`be21708e6`,
+ * `AddressFamilyPolicy::IsIPv6BindAddress()`): the daemon ignores IPv6
+ * literals and logs a warning instead of storing them.
+ */
+export function assertNotIPv6BindAddress(address: string): void {
+   if (/[:[\]]/.test(address)) {
+      throw new RangeError(
+         `Invalid bindAddress "${address}": EC_TAG_CONN_BIND_ADDRESS accepts an IPv4 address or hostname, not an IPv6 address.`,
+      );
+   }
+}
+
+/**
  * Whether `host` is recognized as loopback: the literal string `"localhost"`, an IPv4 address in
  * `127.0.0.0/8`, or one of the two common spellings of the IPv6 loopback address. Anything this
  * doesn't recognize - a real hostname, a non-loopback IP, an IPv6 loopback written some other

@@ -295,6 +295,30 @@ describe("Servers.updateFromUrl", () => {
       await expectRejection(servers.updateFromUrl("http://example.com/server.met"), /EC_OP_NOOP/);
    });
 
+   it("throws ServerUpdateBusyError when EC_OP_FAILED carries EC_TAG_SERVER_UPDATE_BUSY (#1923)", async () => {
+      const fake = createFakeConnection();
+      const servers = new ec.Servers(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED);
+      reply.add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "Already downloading server.met"));
+      reply.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SERVER_UPDATE_BUSY, 1));
+      fake.queueReply(reply);
+
+      await assert.rejects(
+         () => servers.updateFromUrl("http://example.com/server.met"),
+         (err: unknown) => err instanceof ec.ServerUpdateBusyError && err.busy && err.message.includes("Already downloading"),
+      );
+   });
+
+   it("throws the daemon's reason on non-busy EC_OP_FAILED", async () => {
+      const fake = createFakeConnection();
+      const servers = new ec.Servers(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED);
+      reply.add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "Invalid URL"));
+      fake.queueReply(reply);
+
+      await expectRejection(servers.updateFromUrl("http://example.com/server.met"), /Invalid URL/);
+   });
+
    it("rejects anything but an http: or https: URL, without sending a request", async () => {
       const fake = createFakeConnection();
       const servers = new ec.Servers(fake.connection);

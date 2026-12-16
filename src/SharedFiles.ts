@@ -486,18 +486,28 @@ export class SharedFiles implements ECFetchable {
    /**
     * Reloads the shared file list from disk - EC_OP_SHAREDFILES_RELOAD.
     *
-    * Confirmed against ExternalConn.cpp:2468-2471: the request carries no
-    * tags (`theApp->sharedfiles->Reload()`), the reply is unconditionally
-    * EC_OP_NOOP - there is no EC_OP_FAILED case, unlike cancel()/rename() in
-    * Downloads.ts.
+    * When `folderPath` is omitted, schedules a full reload of every shared
+    * root (`theApp->sharedfiles->RequestReload()`). When `folderPath` is
+    * provided (added in aMule #2839, `ce87e002c`), sends it in
+    * `EC_TAG_SHAREDDIR` to rescan that folder and shared subfolders below it;
+    * older daemons ignore the tag and perform a full reload, while newer
+    * daemons reply `EC_OP_FAILED` ("Folder is not shared.") if the path is
+    * outside any shared root.
     */
-   public async reload(): Promise<void> {
+   public async reload(folderPath?: string): Promise<void> {
       const request = new ECPacket(ECOpcode.EC_OP_SHAREDFILES_RELOAD);
+      if (folderPath !== undefined) {
+         request.add(new ECStringTag(ECTagNames.EC_TAG_SHAREDDIR, folderPath));
+      }
       const reply = await this.connection.request(request);
+      if (reply.opcode === ECOpcode.EC_OP_FAILED) {
+         const reason = reply.find(ECTagNames.EC_TAG_STRING)?.stringValue;
+         throw new Error(reason ?? "Shared files reload failed.");
+      }
       if (reply.opcode !== ECOpcode.EC_OP_NOOP) {
          throw new Error(`Expected EC_OP_NOOP, received opcode 0x${reply.opcode.toString(16)}.`);
       }
-      debug("reload: shared file list reloaded");
+      debug("reload: shared file list reloaded%s", folderPath !== undefined ? ` (${folderPath})` : "");
    }
 
    /**
