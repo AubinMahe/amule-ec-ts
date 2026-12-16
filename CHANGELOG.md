@@ -7,6 +7,15 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
+## [4.3.4] - 2026-12-16
+
+### Added
+
+- Tooling: added read-only C++ `amule` vs `amule-ec-ts` sync analyzer (`scripts/amule-cpp-sync.mjs`, exposed via `npm run cpp-sync`)
+  implementing mechanical enum diffing, commit-by-commit EC protocol impact analysis, systematic tag/blind-spot auditing,
+  `--update-todo` prioritized task generation, `--json` output, and an explicit `git pull` safety verdict.
+- Documentation: integrated prioritized upstream C++ sync tasks (`0beaff37c..109fe1b4b`) into `TODO.md`.
+
 ## [4.3.3] - 2026-12-09
 
 ### Changed
