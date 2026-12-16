@@ -96,6 +96,33 @@ describe("Status.fetch", () => {
       assert.equal(status.uptimeSeconds, 3_600n);
    });
 
+   it("decodes IPv6 advertising state, buddy served stats, and optional Kad distribution", async () => {
+      const fake = createFakeConnection();
+      const status = new ec.Status(fake.connection);
+      const stats = statsReply();
+      stats.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_BUDDY_SERVED, 3));
+      stats.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_BUDDY_SERVED_LIMIT, 8));
+      stats.add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_STATS_KAD_DISTRIBUTION, new Uint8Array([1, 2, 3, 4])));
+      fake.queueReply(stats);
+      fake.queueReply(
+         connStateReply(
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_CONNSTATE, 0x15, [
+               new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_IPV6_STATE, ec.ECIPv6AdvertisingState.VERIFIED_BY_SERVER),
+               new ec.ECStringTag(ec.ECTagNames.EC_TAG_IPV6_PUBLIC_IP, "2001:db8::42"),
+            ]),
+         ),
+      );
+
+      await status.fetch({ includeKadDistribution: true });
+
+      assert.notEqual(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_STATS_KAD_DISTRIBUTION), undefined);
+      assert.equal(status.ipv6State, ec.ECIPv6AdvertisingState.VERIFIED_BY_SERVER);
+      assert.equal(status.ipv6PublicIp, "2001:db8::42");
+      assert.equal(status.buddyServed, 3n);
+      assert.equal(status.buddyServedLimit, 8n);
+      assert.deepEqual(status.kadDistribution, new Uint8Array([1, 2, 3, 4]));
+   });
+
    it("throws when the EC_OP_STAT_REQ reply has an unexpected opcode", async () => {
       const fake = createFakeConnection();
       const status = new ec.Status(fake.connection);

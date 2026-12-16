@@ -10,7 +10,7 @@
    "name"           : "amule-ec",
    "type"           : "module",
    "types"          : "./dist/index.d.ts",
-   "version"        : "4.3.4",
+   "version"        : "4.4.0",
    "allowScripts"   : {
       "esbuild@0.28.1": true,
       "esbuild@0.28.2": true
@@ -65,6 +65,8 @@
       "prepare"         : "npm run build",
       "repl"            : "npm run build:tests && node ./dist-tests/tests/repl/main.js",
       "repl-run"        : "npm run build:tests && node scripts/repl-run.mjs",
+      "smoke-test:ro"   : "npm run build && node --env-file=../aMuleNodeJS/.env scripts/smoke-test.mjs",
+      "smoke-test:rw"   : "npm run build && node --env-file=../aMuleNodeJS/.env scripts/smoke-test.mjs --write --require-encryption",
       "test"            : "npm run build:tests && node --test dist-tests/tests/*.test.js",
       "test:coverage"   : "npm run build:tests && mcr node --test dist-tests/tests/*.test.js"
    }

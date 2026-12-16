@@ -107,17 +107,23 @@ export interface ECSearchProgress {
 }
 
 /**
+ * Optional start-form filter parameters echoed on an `EC_OP_SEARCH_LIST` entry
+ * so a client adopting the listing can rebuild the search form. Absent for a
+ * browse tab or a daemon predating parameter echo.
+ */
+export type KnownSearchParams = Omit<ECSearchParams, "keywords" | "type">;
+
+/**
  * One EC_TAG_SEARCH_ID entry from an EC_OP_SEARCH_LIST reply -
  * Search.list()'s doc.
  *
  * Confirmed against Get_EC_Response_Search_List
- * (https://github.com/amule-org/amule/blob/master/src/ExternalConn.cpp#L2498-L2518): own data is
+ * (https://github.com/amule-org/amule/blob/master/src/ExternalConn.cpp#L3085-L3145): own data is
  * the search ID; children are EC_TAG_SEARCH_NAME (the query string),
  * EC_TAG_SEARCH_LIFECYCLE_KIND and EC_TAG_SEARCH_LIFECYCLE_STATE - the
  * same two enums ECSearchProgress.kind/state already use, reused here
- * unchanged. Unlike EC_OP_SEARCH_PROGRESS, there is no result count or
- * percent here by design (ExternalConn.cpp:2481-2496) - fetch progress
- * for a specific ID from SearchSession/EC_OP_SEARCH_PROGRESS instead.
+ * unchanged. When the daemon has recorded start parameters for the search,
+ * it also echoes the filter tags decoded into `params`.
  * `EC_TAG_CLIENT` is an additional child, present only when `kind` is
  * `ECSearchType.BROWSE` - the peer being browsed, decoded into
  * `browsePeerEcid`. Without it a browse tab can't be identified as one at
@@ -130,7 +136,59 @@ export class KnownSearch {
       public readonly kind: ECSearchType,
       public readonly state: ECSearchLifecycleState,
       public readonly browsePeerEcid: bigint | undefined,
+      public readonly params?: KnownSearchParams,
+      public readonly statusText?: string,
    ) {}
+}
+
+function decodeKnownSearchParams(tag: ECTag): KnownSearchParams | undefined {
+   const fileType = tag.childString(ECTagNames.EC_TAG_SEARCH_FILE_TYPE);
+   const extension = tag.childString(ECTagNames.EC_TAG_SEARCH_EXTENSION);
+   const minSize = tag.childInt(ECTagNames.EC_TAG_SEARCH_MIN_SIZE);
+   const maxSize = tag.childInt(ECTagNames.EC_TAG_SEARCH_MAX_SIZE);
+   const availability = tag.childInt(ECTagNames.EC_TAG_SEARCH_AVAILABILITY);
+   const minBitrate = tag.childInt(ECTagNames.EC_TAG_SEARCH_MIN_BITRATE);
+   const minLength = tag.childInt(ECTagNames.EC_TAG_SEARCH_MIN_LENGTH);
+   const codec = tag.childString(ECTagNames.EC_TAG_SEARCH_CODEC);
+   const title = tag.childString(ECTagNames.EC_TAG_SEARCH_TITLE);
+   const album = tag.childString(ECTagNames.EC_TAG_SEARCH_ALBUM);
+   const artist = tag.childString(ECTagNames.EC_TAG_SEARCH_ARTIST);
+
+   const params: KnownSearchParams = {};
+   if (fileType !== undefined) {
+      params.fileType = fileType;
+   }
+   if (extension !== undefined) {
+      params.extension = extension;
+   }
+   if (minSize !== undefined) {
+      params.minSize = minSize;
+   }
+   if (maxSize !== undefined) {
+      params.maxSize = maxSize;
+   }
+   if (availability !== undefined) {
+      params.availability = Number(availability);
+   }
+   if (minBitrate !== undefined) {
+      params.minBitrate = Number(minBitrate);
+   }
+   if (minLength !== undefined) {
+      params.minLengthSeconds = Number(minLength);
+   }
+   if (codec !== undefined) {
+      params.codec = codec;
+   }
+   if (title !== undefined) {
+      params.title = title;
+   }
+   if (album !== undefined) {
+      params.album = album;
+   }
+   if (artist !== undefined) {
+      params.artist = artist;
+   }
+   return Object.keys(params).length > 0 ? params : undefined;
 }
 
 /**
@@ -542,6 +600,8 @@ export class Search {
                Number(tag.childInt(ECTagNames.EC_TAG_SEARCH_LIFECYCLE_KIND) ?? 0n),
                Number(tag.childInt(ECTagNames.EC_TAG_SEARCH_LIFECYCLE_STATE) ?? 0n),
                tag.childInt(ECTagNames.EC_TAG_CLIENT),
+               decodeKnownSearchParams(tag),
+               tag.childString(ECTagNames.EC_TAG_SEARCH_STATUS),
             );
          });
       debug("list: %d search(es)", searches.length);

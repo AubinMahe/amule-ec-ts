@@ -6,7 +6,7 @@ import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
 import type { ECTag } from "./ECTags.js";
-import { ECUInt8Tag, ECIPv4Tag } from "./ECTags.js";
+import { ECCustomTag, ECUInt8Tag, ECIPv4Tag } from "./ECTags.js";
 
 const debug = debuglog("amule-ec:status");
 
@@ -14,6 +14,38 @@ const debug = debuglog("amule-ec:status");
  * IDs at/above this threshold are eD2k "High ID" (reachable directly); below it, "Low ID" (behind a firewall/NAT). Confirmed against https://github.com/amule-org/amule/blob/master/src/NetworkFunctions.h#L122.
  */
 const HIGHEST_LOWID_ED2K_KAD = 16_777_216n;
+
+/**
+ * IPv6 advertising state emitted in `EC_TAG_IPV6_STATE` (0x0037) on
+ * `EC_TAG_CONNSTATE` by `ENABLE_IPV6` cores - confirmed against
+ * `EIPv6AdvertisingState` in `src/IPv6AdvertisingState.h` (aMule #2717).
+ */
+export enum ECIPv6AdvertisingState {
+   IPV4_ONLY = 0,
+   PROXY_ENABLED = 1,
+   LISTENER_IPV4_ONLY = 2,
+   NO_GLOBAL_IP = 3,
+   NEVER = 4,
+   CONTRADICTED = 5,
+   PROBE_FAILED = 6,
+   VERIFIED_BY_SERVER = 7,
+   VERIFIED_BY_INBOUND_CONNECTION = 8,
+   WAITING_FOR_PROBE = 9,
+   UNVERIFIED = 10,
+   ALWAYS_PROBE_FAILED = 11,
+   ALWAYS = 12,
+}
+
+/**
+ * Optional flags for `Status.fetch()`.
+ */
+export interface StatusFetchOptions {
+   /**
+    * Request the Kad contact-distribution histogram (`EC_TAG_STATS_KAD_DISTRIBUTION`,
+    * #1743) on `EC_OP_STAT_REQ`. Off by default so normal polls stay compact.
+    */
+   includeKadDistribution?: boolean;
+}
 
 /**
  * Live snapshot of the daemon's status, combining two distinct EC
@@ -160,13 +192,39 @@ export class Status implements ECFetchable {
     * EC_TAG_NETWORKS_ENABLED.
     */
    public networksEnabled: { ed2k: boolean; kad: boolean } | undefined;
+   /**
+    * IPv6 advertising state - EC_TAG_IPV6_STATE (0x0037, #2717), present on
+    * `ENABLE_IPV6` cores.
+    */
+   public ipv6State: ECIPv6AdvertisingState | undefined;
+   /**
+    * Chosen public IPv6 address as text (empty string when none) -
+    * EC_TAG_IPV6_PUBLIC_IP (0x0038, #2717).
+    */
+   public ipv6PublicIp: string | undefined;
+   /**
+    * Firewalled Kad nodes currently served as buddy -
+    * EC_TAG_STATS_BUDDY_SERVED (0x0225, #2457).
+    */
+   public buddyServed: bigint | undefined;
+   /**
+    * Configured maximum firewalled Kad nodes served as buddy -
+    * EC_TAG_STATS_BUDDY_SERVED_LIMIT (0x0226, #2457).
+    */
+   public buddyServedLimit: bigint | undefined;
+   /**
+    * Raw wire-encoded Kad contact distribution histogram -
+    * EC_TAG_STATS_KAD_DISTRIBUTION (0x021e, #1743), present when requested via
+    * `fetch({ includeKadDistribution: true })`.
+    */
+   public kadDistribution: Uint8Array | undefined;
 
    public constructor(public readonly connection: ECConnection) {}
 
    /**
     * Sends EC_OP_STAT_REQ and EC_OP_GET_CONNSTATE and merges both into this snapshot.
     */
-   public async fetch(): Promise<void> {
+   public async fetch(options?: StatusFetchOptions): Promise<void> {
       const statsRequest = new ECPacket(ECOpcode.EC_OP_STAT_REQ);
       // EC_DETAIL_FULL, not _CMD: the free-space tags below are only added
       // at EC_DETAIL_FULL/EC_DETAIL_INC_UPDATE server-side (falls through to
@@ -174,6 +232,9 @@ export class Status implements ECFetchable {
       // Get_EC_Response_StatRequest, ExternalConn.cpp), so _CMD alone would
       // never carry them.
       statsRequest.add(new ECUInt8Tag(ECTagNames.EC_TAG_DETAIL_LEVEL, ECDetailLevel.EC_DETAIL_FULL));
+      if (options?.includeKadDistribution) {
+         statsRequest.add(new ECCustomTag(ECTagNames.EC_TAG_STATS_KAD_DISTRIBUTION, new Uint8Array()));
+      }
       const statsReply = await this.connection.request(statsRequest);
       if (statsReply.opcode !== ECOpcode.EC_OP_STATS) {
          throw new Error(`Expected EC_OP_STATS, received opcode 0x${statsReply.opcode.toString(16)}.`);
@@ -244,6 +305,9 @@ export class Status implements ECFetchable {
          this.downOverhead = statsPacket.find(ECTagNames.EC_TAG_STATS_DOWN_OVERHEAD)?.intValue;
          this.bannedCount = statsPacket.find(ECTagNames.EC_TAG_STATS_BANNED_COUNT)?.intValue;
          this.sharedFileCount = statsPacket.find(ECTagNames.EC_TAG_STATS_SHARED_FILE_COUNT)?.intValue;
+         this.buddyServed = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED)?.intValue;
+         this.buddyServedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED_LIMIT)?.intValue;
+         this.kadDistribution = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_DISTRIBUTION)?.bytesValue;
       }
       if (!connStateTag) {
          return;
@@ -266,6 +330,9 @@ export class Status implements ECFetchable {
       this.hasLowId = this.ed2kId !== undefined ? this.ed2kId < HIGHEST_LOWID_ED2K_KAD : undefined;
       this.ed2kConnectedSince = connStateTag.findChild(ECTagNames.EC_TAG_ED2K_CONNECTED_SINCE)?.intValue;
       this.kadConnectedSince = connStateTag.findChild(ECTagNames.EC_TAG_KAD_CONNECTED_SINCE)?.intValue;
+      const ipv6StateRaw = connStateTag.findChild(ECTagNames.EC_TAG_IPV6_STATE)?.intValue;
+      this.ipv6State = ipv6StateRaw !== undefined ? Number(ipv6StateRaw) : undefined;
+      this.ipv6PublicIp = connStateTag.childString(ECTagNames.EC_TAG_IPV6_PUBLIC_IP);
       const serverTag = connStateTag.findChild(ECTagNames.EC_TAG_SERVER);
       if (serverTag) {
          this.serverName = serverTag.childString(ECTagNames.EC_TAG_SERVER_NAME);

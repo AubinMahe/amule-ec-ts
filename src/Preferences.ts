@@ -7,7 +7,7 @@ import { ECDetailLevel } from "./ECDetailLevel.js";
 import { ECPreferencesSelection } from "./ECPreferencesSelection.js";
 import type { ECTag } from "./ECTags.js";
 import { ECUInt8Tag, ECUInt16Tag, ECUInt32Tag, ECUInt64Tag, ECStringTag, ECCustomTag, ECHash16Tag } from "./ECTags.js";
-import { assertEmptyOrHttpUrl } from "./ECValidation.js";
+import { assertEmptyOrHttpUrl, assertNotIPv6BindAddress } from "./ECValidation.js";
 
 const debug = debuglog("amule-ec:preferences");
 
@@ -24,6 +24,17 @@ export interface MessageFilterPrefs {
    showInLog: boolean;
    filterComments: boolean;
    commentKeywords: string;
+}
+
+/**
+ * Minimum log severity written by the daemon - EC_TAG_CORETW_LOG_LEVEL (0x1d0e).
+ * Confirmed against LogRecord.h (`LogLevel`, added in aMule #2819).
+ */
+export enum ECLogLevel {
+   DEBUG = 0,
+   INFO = 1,
+   WARN = 2,
+   ERROR = 3,
 }
 
 /**
@@ -73,6 +84,12 @@ export interface CoreTweaksPrefs {
     * EC_TAG_CORETW_KAD_MAX_SERVED_BUDDIES. Added in aMule 3.3.0 (#2457).
     */
    kadMaxServedBuddies?: number;
+   /**
+    * Minimum log severity written by the daemon - EC_TAG_CORETW_LOG_LEVEL (0x1d0e).
+    * Added in aMule #2819 (`dc4c47a71`), replacing the legacy `verbose` boolean.
+    * Absent on older daemons (which only emit `EC_TAG_CORETW_VERBOSE`).
+    */
+   logLevel?: ECLogLevel;
 }
 
 /**
@@ -594,8 +611,13 @@ export class Preferences {
 
    /**
     * Replaces the whole CONNECTIONS section - EC_TAG_PREFS_CONNECTIONS.
+    *
+    * Rejects an IPv6 literal in `prefs.bindAddress` before sending (matching
+    * aMule #2776, `be21708e6`, where the daemon refuses to store IPv6 bind
+    * addresses).
     */
    public async setConnections(prefs: ConnectionsPrefs): Promise<void> {
+      assertNotIPv6BindAddress(prefs.bindAddress);
       const flag = (name: number, value: boolean): ECTag[] => (value ? [new ECCustomTag(name, new Uint8Array())] : []);
       const section = new ECCustomTag(ECTagNames.EC_TAG_PREFS_CONNECTIONS, new Uint8Array(), [
          new ECUInt32Tag(ECTagNames.EC_TAG_CONN_UL_CAP, prefs.maxGraphUploadRate),
@@ -1103,6 +1125,10 @@ export class Preferences {
       if (kadMaxServedBuddies !== undefined) {
          prefs.kadMaxServedBuddies = Number(kadMaxServedBuddies);
       }
+      const logLevel = section.childInt(ECTagNames.EC_TAG_CORETW_LOG_LEVEL);
+      if (logLevel !== undefined) {
+         prefs.logLevel = Number(logLevel);
+      }
       debug("getCoreTweaks: %o", prefs);
       return prefs;
    }
@@ -1112,7 +1138,11 @@ export class Preferences {
     */
    public async setCoreTweaks(prefs: CoreTweaksPrefs): Promise<void> {
       const children: ECTag[] = [new ECUInt16Tag(ECTagNames.EC_TAG_CORETW_MAX_CONN_PER_FIVE, prefs.maxConnPerFive)];
-      if (prefs.verbose) {
+      if (prefs.logLevel !== undefined) {
+         children.push(new ECUInt8Tag(ECTagNames.EC_TAG_CORETW_LOG_LEVEL, prefs.logLevel));
+      }
+      const sendVerbose = prefs.logLevel !== undefined ? prefs.logLevel === ECLogLevel.DEBUG : prefs.verbose;
+      if (sendVerbose) {
          children.push(new ECCustomTag(ECTagNames.EC_TAG_CORETW_VERBOSE, new Uint8Array()));
       }
       children.push(

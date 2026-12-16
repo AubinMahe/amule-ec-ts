@@ -487,6 +487,51 @@ describe("Search.list", () => {
 
       assert.equal(searches[0]?.kind, ec.ECSearchType.BROWSE);
       assert.equal(searches[0]?.browsePeerEcid, 42n);
+      assert.equal(searches[0]?.params, undefined);
+   });
+
+   it("decodes echoed search filter tags onto KnownSearch.params", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.searchList = true;
+      const search = new ec.Search(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_SEARCH_LIST);
+      reply.add(
+         new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_SEARCH_ID, 3, [
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_NAME, "jazz"),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_KIND, ec.ECSearchType.ALL),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_STATE, ec.ECSearchLifecycleState.FINISHED),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_FILE_TYPE, "Audio"),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_EXTENSION, "flac"),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_SEARCH_MIN_SIZE, 1_000_000n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_SEARCH_MAX_SIZE, 50_000_000n),
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_SEARCH_AVAILABILITY, 2),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_SEARCH_MIN_BITRATE, 320n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_SEARCH_MIN_LENGTH, 180n),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_CODEC, "flac"),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_TITLE, "Blue"),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_ALBUM, "Kind"),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_ARTIST, "Miles"),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCH_STATUS, "Kad: 12 results"),
+         ]),
+      );
+      fake.queueReply(reply);
+
+      const searches = await search.list();
+
+      assert.equal(searches[0]?.statusText, "Kad: 12 results");
+      assert.deepEqual(searches[0]?.params, {
+         fileType: "Audio",
+         extension: "flac",
+         minSize: 1_000_000n,
+         maxSize: 50_000_000n,
+         availability: 2,
+         minBitrate: 320,
+         minLengthSeconds: 180,
+         codec: "flac",
+         title: "Blue",
+         album: "Kind",
+         artist: "Miles",
+      });
    });
 
    it("resolves with an empty array when the daemon has nothing to list", async () => {

@@ -113,9 +113,12 @@ export class Categories {
     * (https://github.com/amule-org/amule/blob/master/src/ECSpecialMuleTags.cpp#L76-L87): the
     * category's index is assigned by the daemon and not returned on
     * success (see class doc) - only `title`/`path`/`comment`/`color`/`prio`
-    * are meaningful here. Replies EC_OP_NOOP on success, EC_OP_FAILED (see
-    * readFailure()'s doc) if `path` doesn't exist and can't be created - the
-    * category is still created in that case, just with a fallback path.
+    * are meaningful here. Replies EC_OP_NOOP on success, EC_OP_FAILED with
+    * `EC_TAG_STRING` when rejected outright (e.g. the 99-category limit added
+    * in aMule #2766, `43c73ab14`, or a path outside allowed roots - nothing is
+    * created), or EC_OP_FAILED with `EC_TAG_CATEGORY` + `EC_TAG_CATEGORY_PATH`
+    * if `path` doesn't exist and can't be created (the category is still
+    * created with a fallback path).
     */
    public async create(title: string, path: string, comment = "", color = 0, prio = 0): Promise<void> {
       const request = new ECPacket(ECOpcode.EC_OP_CREATE_CATEGORY);

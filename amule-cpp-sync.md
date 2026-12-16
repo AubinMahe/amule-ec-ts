@@ -42,6 +42,21 @@ three real gaps: `EC_TAG_KNOWNFILE_COMMENT`/`_RATING`, `EC_TAG_FRIEND_FRIENDSLOT
 comment was incorrect (confirmed live: setting a shared file's comment/rating via `SharedFiles.setComment()`, then reading the raw
 `EC_OP_GET_SHARED_FILES` reply, shows both tags present with the value just set) and has been corrected.
 
+## 2026-12-16
+
+Local C++ checkout pulled and rebuilt (`109fe1b4b`, 357 commits ahead of the 2026-11-17 baseline `0beaff37c`). Automated diff via
+`scripts/amule-cpp-sync.mjs`:
+
+- **0 new opcodes**, **34 new tags** added to `ECTagNames.ts` (full enum parity): `EC_TAG_IPV6_STATE`/`_PUBLIC_IP`,
+  `EC_TAG_CLIENT_NEXT_ASK_AT`/`_CONNECTION_ROUTE`/`_USER_IPV6`, `EC_TAG_GENERAL_PCP_AVAILABLE`/`_NATT_UTP_AVAILABLE`/
+  `_NATT_QUIC_AVAILABLE`, `EC_TAG_CONN_NATT_PREFERRED_TRANSPORT`, `EC_TAG_CORETW_LOG_LEVEL`, and 24 Kad Buddy / NAT-T rendezvous
+  counters (`0x2243`–`0x225A`).
+- **Implemented & live-tested (14/14 via `scripts/smoke-test.mjs`)**: runtime log level (`#2819`), single-folder shared reload
+  (`#2839`), IPv6 `bindAddress` validation (`#2776`), 99-category limit coverage (`#2766`), `Status` IPv6/Buddy/Kad distribution
+  fields (`#2717`, `#2457`, `#1743`), `ClientUpdate` IPv6/routing/origin/next-ask fields (`#2495`, `#2551`, `#2561`, `#2598`),
+  `ServerUpdateBusyError` (`#1923`), and `KnownSearch.params`/`statusText` (clearing all 10 request-only blind spots).
+- **Deferred to `TODO.md`**: PCP/NAT-T/IPv6/EC preferences (`Preferences.ts`) and 72 low-level Kad Buddy diagnostic counters.
+
 ## 2026-11-17
 
 Local C++ checkout reviewed against `origin/master` (HEAD `0beaff37c`, 259 commits ahead of the 2026-10-31 baseline `f0f054ce3`).

@@ -143,6 +143,33 @@ export class ClientUpdate {
     * ClientModCapabilities's doc (`Uploads.ts`).
     */
    public readonly modCapabilities: ClientModCapabilities | undefined;
+   /**
+    * Peer's IPv6 address as text (empty string when none) -
+    * `EC_TAG_CLIENT_USER_IPV6` (0x0638, aMule #2598).
+    */
+   public readonly userIpv6: string | undefined;
+   /**
+    * Bitmask of source origins through which this peer was seen -
+    * `EC_TAG_CLIENT_FROM_MASK` (0x0635, aMule #2495/#2497).
+    */
+   public readonly sourceOriginMask: number | undefined;
+   /**
+    * Packed contact-route byte (`PackContactRoute`) -
+    * `EC_TAG_CLIENT_CONTACT_ROUTE` (0x0634, aMule #2495/#2497).
+    */
+   public readonly contactRoute: number | undefined;
+   /**
+    * Packed connection-route byte (low nibble `EConnectionRoute`, bits 4-5
+    * `EConnectionTransport`, bit 6 IPv6, bit 7 proxy) -
+    * `EC_TAG_CLIENT_CONNECTION_ROUTE` (0x0637, aMule #2561).
+    */
+   public readonly connectionRoute: number | undefined;
+   /**
+    * Unix timestamp (seconds) at which a download source waiting in `DS_NONE`
+    * will next be asked, `0n` when none is scheduled -
+    * `EC_TAG_CLIENT_NEXT_ASK_AT` (0x0636, aMule #2551).
+    */
+   public readonly nextAskAt: bigint | undefined;
 
    private constructor(fields: {
       ecid: bigint;
@@ -175,6 +202,11 @@ export class ClientUpdate {
       scoreRatio: number | undefined;
       connected: boolean | undefined;
       modCapabilities: ClientModCapabilities | undefined;
+      userIpv6: string | undefined;
+      sourceOriginMask: number | undefined;
+      contactRoute: number | undefined;
+      connectionRoute: number | undefined;
+      nextAskAt: bigint | undefined;
    }) {
       this.ecid = fields.ecid;
       this.name = fields.name;
@@ -206,6 +238,11 @@ export class ClientUpdate {
       this.scoreRatio = fields.scoreRatio;
       this.connected = fields.connected;
       this.modCapabilities = fields.modCapabilities;
+      this.userIpv6 = fields.userIpv6;
+      this.sourceOriginMask = fields.sourceOriginMask;
+      this.contactRoute = fields.contactRoute;
+      this.connectionRoute = fields.connectionRoute;
+      this.nextAskAt = fields.nextAskAt;
    }
 
    public static fromTag(tag: ECTag): ClientUpdate {
@@ -242,6 +279,11 @@ export class ClientUpdate {
          scoreRatio: tag.childDouble(ECTagNames.EC_TAG_CLIENT_SCORE_RATIO),
          connected: boolOrUndefined(tag.childInt(ECTagNames.EC_TAG_CLIENT_CONNECTED)),
          modCapabilities: modCapabilitiesBits === undefined ? undefined : parseClientModCapabilities(modCapabilitiesBits),
+         userIpv6: tag.childString(ECTagNames.EC_TAG_CLIENT_USER_IPV6),
+         sourceOriginMask: numberOrUndefined(tag.childInt(ECTagNames.EC_TAG_CLIENT_FROM_MASK)),
+         contactRoute: numberOrUndefined(tag.childInt(ECTagNames.EC_TAG_CLIENT_CONTACT_ROUTE)),
+         connectionRoute: numberOrUndefined(tag.childInt(ECTagNames.EC_TAG_CLIENT_CONNECTION_ROUTE)),
+         nextAskAt: tag.childInt(ECTagNames.EC_TAG_CLIENT_NEXT_ASK_AT),
       });
    }
 
@@ -281,6 +323,11 @@ export class ClientUpdate {
          scoreRatio: update.scoreRatio ?? this.scoreRatio,
          connected: update.connected ?? this.connected,
          modCapabilities: update.modCapabilities ?? this.modCapabilities,
+         userIpv6: update.userIpv6 ?? this.userIpv6,
+         sourceOriginMask: update.sourceOriginMask ?? this.sourceOriginMask,
+         contactRoute: update.contactRoute ?? this.contactRoute,
+         connectionRoute: update.connectionRoute ?? this.connectionRoute,
+         nextAskAt: update.nextAskAt ?? this.nextAskAt,
       });
    }
 }

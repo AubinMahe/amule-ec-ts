@@ -134,7 +134,8 @@ export function printIP2CountryPrefs(prefs: ec.IP2CountryPrefs): void {
 }
 
 export function printCoreTweaksPrefs(prefs: ec.CoreTweaksPrefs): void {
-   console.log(`maxConnPerFive: ${prefs.maxConnPerFive}  verbose: ${prefs.verbose}`);
+   const level = prefs.logLevel !== undefined ? ec.ECLogLevel[prefs.logLevel] : "(legacy)";
+   console.log(`maxConnPerFive: ${prefs.maxConnPerFive}  verbose: ${prefs.verbose}  logLevel: ${level}`);
    console.log(`  fileBufferSize: ${prefs.fileBufferSize}B  uploadQueueSize: ${prefs.uploadQueueSize}`);
    console.log(
       `  serverKeepAliveTimeoutMs: ${prefs.serverKeepAliveTimeoutMs}  kadMaxSourceSearches: ${prefs.kadMaxSourceSearches}`,
