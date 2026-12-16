@@ -9,7 +9,6 @@
 //   npm run smoke-test -- --write
 //   node scripts/smoke-test.mjs [--host localhost] [--port 4712] [--password ... | --password-hash ...] [--write]
 
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -29,21 +28,15 @@ Options:
   -h, --help              Show this help message`);
 }
 
-function md5Hex(plain) {
-   return createHash("md5").update(plain, "utf8").digest("hex").toLowerCase();
-}
-
 function parseArgs(argv) {
    const opts = {
       host: process.env["EC_HOST"] ?? "localhost",
       port: process.env["EC_PORT"] ? Number(process.env["EC_PORT"]) : undefined,
+      password: process.env["EC_PASSWORD"],
       passwordHash: (process.env["EC_PASSWORD_HASH"] ?? process.env["AMULE_EC_PASSWORD_HASH"])?.toLowerCase(),
       write: false,
       requireEncryption: false,
    };
-   if (!opts.passwordHash && process.env["EC_PASSWORD"] !== undefined) {
-      opts.passwordHash = md5Hex(process.env["EC_PASSWORD"]);
-   }
 
    for (let i = 0; i < argv.length; i++) {
       const arg = argv[i];
@@ -55,7 +48,7 @@ function parseArgs(argv) {
       } else if (arg === "--port" && argv[i + 1]) {
          opts.port = Number(argv[++i]);
       } else if (arg === "--password" && argv[i + 1]) {
-         opts.passwordHash = md5Hex(argv[++i]);
+         opts.password = argv[++i];
       } else if (arg === "--password-hash" && argv[i + 1]) {
          opts.passwordHash = argv[++i].toLowerCase();
       } else if (arg === "--write") {
@@ -73,8 +66,9 @@ function parseArgs(argv) {
 
 function readConfCredentials(opts) {
    let port = opts.port;
+   const password = opts.password;
    let passwordHash = opts.passwordHash;
-   let source = passwordHash ? "CLI/env" : undefined;
+   let source = password !== undefined || passwordHash ? "CLI/env" : undefined;
 
    const amuleConf = join(homedir(), ".aMule", "amule.conf");
    let amuleConfPasswordHash;
@@ -131,14 +125,14 @@ function readConfCredentials(opts) {
       source = "~/.aMule/amule.conf";
    }
 
-   if (!passwordHash) {
+   if (password === undefined && !passwordHash) {
       throw new Error(
          "No EC password found. Provide --password / --password-hash, set EC_PASSWORD / EC_PASSWORD_HASH, " +
             "or configure [EC]/PasswordMD5 in ~/.aMule/remote.conf.",
       );
    }
 
-   return { host: opts.host, port: port ?? 4712, passwordHash, source };
+   return { host: opts.host, port: port ?? 4712, password, passwordHash, source };
 }
 
 async function main() {
@@ -177,7 +171,11 @@ async function main() {
          conn.localCapabilities.chatPeerHash = true;
          conn.readOnly = !opts.write;
          conn.requireEncryption = opts.requireEncryption;
-         await conn.authenticateWithHash(creds.passwordHash);
+         if (creds.password !== undefined) {
+            await conn.authenticate(creds.password);
+         } else {
+            await conn.authenticateWithHash(creds.passwordHash);
+         }
          const caps = conn.remoteCapabilities;
          const enc = conn.isEncrypted ? "AEAD encrypted" : "plaintext";
          return `${enc}, multiSearch=${caps.multiSearch}, kadLookups=${caps.kadLookups}, deleteComplete=${caps.deleteComplete}`;
