@@ -10,7 +10,7 @@
    "name"           : "amule-ec",
    "type"           : "module",
    "types"          : "./dist/index.d.ts",
-   "version"        : "4.3.3",
+   "version"        : "4.3.4",
    "allowScripts"   : {
       "esbuild@0.28.1": true,
       "esbuild@0.28.2": true
@@ -50,6 +50,7 @@
       "check-versions"  : "node scripts/check-versions.mjs",
       "choices-coverage": "node scripts/choices-coverage.mjs",
       "clean"           : "rm -rf .tsbuild dist dist-tests *.tsbuildinfo coverage .coverage-raw-node",
+      "cpp-sync"        : "node scripts/amule-cpp-sync.mjs",
       "lint"            : "npm run lint:ts && npm run lint:style && npm run lint:md",
       "lint:fix"        : "npm run lint:md-fix ; npm run lint:style-fix ; npm run lint:ts-fix ; npm run lint:pckg-fix",
       "lint:md"         : "markdownlint-cli2 && prettier \"*.md\" --list-different",
