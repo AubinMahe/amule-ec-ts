@@ -1,11 +1,13 @@
 *.tgz
 *.tsbuildinfo
+.clineignore
+.clinerules
 .coverage-raw-node/
 .tsbuild/
 commit-message.md
 coverage/
-dist/
 dist-tests/
+dist/
 node_modules/
 statsgraphs-dump.txt
 test-results/

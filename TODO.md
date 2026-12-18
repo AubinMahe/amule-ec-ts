@@ -80,29 +80,6 @@ retired, replaced by `EC_TAG_SRP_A`, `EC_TAG_SRP_B`, `EC_TAG_SRP_PROFILE` (scryp
 
 - **Status**: Completed
 
-### `Status.ts` - undecoded `EC_OP_STATS`/`EC_OP_GET_CONNSTATE` fields
-
-All present in the same replies `Status.fetch()` already parses, just not read yet:
-
-- `EC_TAG_STATS_UP_OVERHEAD`/`_DOWN_OVERHEAD` - protocol overhead rate (bytes/s), distinct from the raw transfer speeds already
-  decoded.
-- `EC_TAG_STATS_BANNED_COUNT` - currently banned peer count.
-- `EC_TAG_STATS_TOTAL_SENT_BYTES`/`_TOTAL_RECEIVED_BYTES` - lifetime totals (distinct from session speeds).
-- `EC_TAG_STATS_SHARED_FILE_COUNT` - count of locally shared files.
-- `EC_TAG_STATS_KAD_FIREWALLED_UDP`/`_KAD_INDEXED_SOURCES`/`_KAD_INDEXED_KEYWORDS`/`_KAD_INDEXED_NOTES`/`_KAD_INDEXED_LOAD`/
-  `_KAD_IP_ADDRESS`/`_KAD_IN_LAN_MODE` - Kad-node-specific diagnostics, only meaningful while Kad is connected.
-- `EC_TAG_STATS_BUDDY_STATUS`/`_BUDDY_IP`/`_BUDDY_PORT` - this daemon's own Kad "buddy" (firewall-relay peer) state.
-- `EC_TAG_GENERAL_VERSION_CHECK_LATEST`/`_TIMESTAMP`/`_OUTDATED` - the _result_ of a version check, present only once one has
-  completed (`ENABLE_VERSION_CHECK` builds). `Daemon.checkVersion()` only triggers a check; this is the read side, currently missing
-  entirely - a caller has no way to learn the outcome over EC at all right now.
-- `EC_TAG_CLIENT_ID` - this daemon's own ed2k client ID (`theApp->GetID()`), a child of `EC_TAG_CONNSTATE` like `ed2kId`/
-  `hasLowId`/`kadConnected` already decoded there - distinct from `EC_TAG_ED2K_ID` (`Status.ed2kId`), needs confirming against the
-  C++ source what exactly it identifies before deciding a field name.
-- `EC_TAG_KAD_ID` - this node's own 128-bit Kad ID, also a child of `EC_TAG_CONNSTATE`, only present while Kad is running.
-
-- **Priority**: Low
-- **Effort**: Medium
-
 ### `Status.ts` - incremental log channel piggybacked on stats polling
 
 `EC_TAG_STATS_LOGGER_MESSAGE` rides on the same `EC_OP_STATS` reply `Status.fetch()` already parses: a parent tag (present only when
