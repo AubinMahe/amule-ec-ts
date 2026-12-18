@@ -7,7 +7,7 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
-## [Unreleased]
+## [4.5.0] - 2026-12-18
 
 ### Added
 
