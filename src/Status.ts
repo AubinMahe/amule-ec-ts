@@ -7,6 +7,7 @@ import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
 import type { ECTag } from "./ECTags.js";
 import { ECCustomTag, ECUInt8Tag, ECIPv4Tag } from "./ECTags.js";
+import { ipFromUint32 } from "./Update.js";
 
 const debug = debuglog("amule-ec:status");
 
@@ -34,6 +35,17 @@ export enum ECIPv6AdvertisingState {
    UNVERIFIED = 10,
    ALWAYS_PROBE_FAILED = 11,
    ALWAYS = 12,
+}
+
+/**
+ * Kad buddy connection state emitted in `EC_TAG_STATS_BUDDY_STATUS` (0x0214)
+ * while Kad is connected - confirmed against `enum buddyState` in
+ * `src/ClientList.h`.
+ */
+export enum ECBuddyStatus {
+   DISCONNECTED = 0,
+   CONNECTING = 1,
+   CONNECTED = 2,
 }
 
 /**
@@ -97,6 +109,18 @@ export class Status implements ECFetchable {
     * The eD2k ID assigned by the connected server, if any (see class doc).
     */
    public ed2kId: bigint | undefined;
+   /**
+    * Effective network client ID (`EC_TAG_CLIENT_ID`, `CamuleApp::GetID()`):
+    * Kad's public IP (LSB-first) when Kad is connected and open, otherwise the
+    * eD2k server-assigned ID when connected, `1n` when Kad is connected and
+    * firewalled, or `0n` when disconnected from both networks.
+    */
+   public clientId: bigint | undefined;
+   /**
+    * This node's 128-bit Kad ID as a 32-character lowercase hexadecimal string
+    * (`EC_TAG_KAD_ID`), present only while Kad is running.
+    */
+   public kadId: string | undefined;
    /**
     * Unix timestamp (seconds) of when the current eD2k connection was established - only sent
     * while actually connected.
@@ -218,6 +242,74 @@ export class Status implements ECFetchable {
     * `fetch({ includeKadDistribution: true })`.
     */
    public kadDistribution: Uint8Array | undefined;
+   /**
+    * Whether Kad UDP is firewalled (`EC_TAG_STATS_KAD_FIREWALLED_UDP`),
+    * present only while Kad is connected.
+    */
+   public kadFirewalledUdp: boolean | undefined;
+   /**
+    * Number of Kad indexed sources (`EC_TAG_STATS_KAD_INDEXED_SOURCES`),
+    * present once the local Kad index is ready.
+    */
+   public kadIndexedSources: bigint | undefined;
+   /**
+    * Number of Kad indexed keywords (`EC_TAG_STATS_KAD_INDEXED_KEYWORDS`),
+    * present once the local Kad index is ready.
+    */
+   public kadIndexedKeywords: bigint | undefined;
+   /**
+    * Number of Kad indexed notes (`EC_TAG_STATS_KAD_INDEXED_NOTES`),
+    * present once the local Kad index is ready.
+    */
+   public kadIndexedNotes: bigint | undefined;
+   /**
+    * Kad indexed load counter (`EC_TAG_STATS_KAD_INDEXED_LOAD`),
+    * present once the local Kad index is ready.
+    */
+   public kadIndexedLoad: bigint | undefined;
+   /**
+    * Public IPv4 address reported by Kad (`EC_TAG_STATS_KAD_IP_ADDRESS`),
+    * present only while Kad is connected. On the wire `ExternalConn.cpp`
+    * byte-swaps Kad's host-order IP into LSB-first order (matching `ipFromUint32`).
+    */
+   public kadIpAddress: string | undefined;
+   /**
+    * Whether Kad is running in LAN mode (`EC_TAG_STATS_KAD_IN_LAN_MODE`),
+    * present only while Kad is connected.
+    */
+   public kadInLanMode: boolean | undefined;
+   /**
+    * Daemon's own Kad buddy state (`EC_TAG_STATS_BUDDY_STATUS`),
+    * present only while Kad is connected.
+    */
+   public buddyStatus: ECBuddyStatus | undefined;
+   /**
+    * Daemon's Kad buddy IPv4 address (`EC_TAG_STATS_BUDDY_IP`, `"0.0.0.0"`
+    * when no buddy is attached), present only while Kad is connected.
+    */
+   public buddyIp: string | undefined;
+   /**
+    * Daemon's Kad buddy UDP port (`EC_TAG_STATS_BUDDY_PORT`, `0` when no buddy
+    * is attached), present only while Kad is connected.
+    */
+   public buddyPort: number | undefined;
+   /**
+    * Latest upstream aMule version string reported by the last completed
+    * version check (`EC_TAG_GENERAL_VERSION_CHECK_LATEST`), present only once
+    * a check has completed on `ENABLE_VERSION_CHECK` builds.
+    */
+   public versionCheckLatest: string | undefined;
+   /**
+    * Unix timestamp (seconds) of the last completed version check
+    * (`EC_TAG_GENERAL_VERSION_CHECK_TIMESTAMP`).
+    */
+   public versionCheckTimestamp: bigint | undefined;
+   /**
+    * Whether the daemon is outdated according to the last completed version
+    * check (`EC_TAG_GENERAL_VERSION_CHECK_OUTDATED` empty presence marker).
+    * `undefined` until a version check has completed.
+    */
+   public versionCheckOutdated: boolean | undefined;
 
    public constructor(public readonly connection: ECConnection) {}
 
@@ -280,38 +372,73 @@ export class Status implements ECFetchable {
     */
    private applySnapshot(statsPacket: ECPacket | undefined, connStateTag: ECTag | undefined): void {
       if (statsPacket) {
-         this.uploadSpeed = statsPacket.find(ECTagNames.EC_TAG_STATS_UL_SPEED)?.intValue;
-         this.downloadSpeed = statsPacket.find(ECTagNames.EC_TAG_STATS_DL_SPEED)?.intValue;
-         this.uploadSpeedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_UL_SPEED_LIMIT)?.intValue;
-         this.downloadSpeedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_DL_SPEED_LIMIT)?.intValue;
-         this.uploadQueueLength = statsPacket.find(ECTagNames.EC_TAG_STATS_UL_QUEUE_LEN)?.intValue;
-         this.totalSourceCount = statsPacket.find(ECTagNames.EC_TAG_STATS_TOTAL_SRC_COUNT)?.intValue;
-         this.ed2kUsers = statsPacket.find(ECTagNames.EC_TAG_STATS_ED2K_USERS)?.intValue;
-         this.kadUsers = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_USERS)?.intValue;
-         this.ed2kFiles = statsPacket.find(ECTagNames.EC_TAG_STATS_ED2K_FILES)?.intValue;
-         this.kadFiles = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_FILES)?.intValue;
-         this.kadNodes = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_NODES)?.intValue;
-         this.tempFreeSpace = statsPacket.find(ECTagNames.EC_TAG_STATS_TEMP_FREE_SPACE)?.intValue;
-         this.incomingFreeSpace = statsPacket.find(ECTagNames.EC_TAG_STATS_INCOMING_FREE_SPACE)?.intValue;
-         this.cpuMilliseconds = statsPacket.find(ECTagNames.EC_TAG_STATS_CPU_MILLISECONDS)?.intValue;
-         this.residentMemoryBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_RESIDENT_MEMORY_BYTES)?.intValue;
-         this.activeConnections = statsPacket.find(ECTagNames.EC_TAG_STATS_ACTIVE_CONNECTIONS)?.intValue;
-         this.uptimeSeconds = statsPacket.find(ECTagNames.EC_TAG_STATS_UPTIME_SECONDS)?.intValue;
-         this.sessionSentBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_SESSION_SENT_BYTES)?.intValue;
-         this.sessionReceivedBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_SESSION_RECEIVED_BYTES)?.intValue;
-         this.totalSentBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_TOTAL_SENT_BYTES)?.intValue;
-         this.totalReceivedBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_TOTAL_RECEIVED_BYTES)?.intValue;
-         this.upOverhead = statsPacket.find(ECTagNames.EC_TAG_STATS_UP_OVERHEAD)?.intValue;
-         this.downOverhead = statsPacket.find(ECTagNames.EC_TAG_STATS_DOWN_OVERHEAD)?.intValue;
-         this.bannedCount = statsPacket.find(ECTagNames.EC_TAG_STATS_BANNED_COUNT)?.intValue;
-         this.sharedFileCount = statsPacket.find(ECTagNames.EC_TAG_STATS_SHARED_FILE_COUNT)?.intValue;
-         this.buddyServed = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED)?.intValue;
-         this.buddyServedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED_LIMIT)?.intValue;
-         this.kadDistribution = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_DISTRIBUTION)?.bytesValue;
+         this.applyStats(statsPacket);
       }
-      if (!connStateTag) {
-         return;
+      if (connStateTag) {
+         this.applyConnState(connStateTag);
       }
+   }
+
+   private applyStats(statsPacket: ECPacket): void {
+      this.uploadSpeed = statsPacket.find(ECTagNames.EC_TAG_STATS_UL_SPEED)?.intValue;
+      this.downloadSpeed = statsPacket.find(ECTagNames.EC_TAG_STATS_DL_SPEED)?.intValue;
+      this.uploadSpeedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_UL_SPEED_LIMIT)?.intValue;
+      this.downloadSpeedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_DL_SPEED_LIMIT)?.intValue;
+      this.uploadQueueLength = statsPacket.find(ECTagNames.EC_TAG_STATS_UL_QUEUE_LEN)?.intValue;
+      this.totalSourceCount = statsPacket.find(ECTagNames.EC_TAG_STATS_TOTAL_SRC_COUNT)?.intValue;
+      this.ed2kUsers = statsPacket.find(ECTagNames.EC_TAG_STATS_ED2K_USERS)?.intValue;
+      this.kadUsers = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_USERS)?.intValue;
+      this.ed2kFiles = statsPacket.find(ECTagNames.EC_TAG_STATS_ED2K_FILES)?.intValue;
+      this.kadFiles = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_FILES)?.intValue;
+      this.kadNodes = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_NODES)?.intValue;
+      this.tempFreeSpace = statsPacket.find(ECTagNames.EC_TAG_STATS_TEMP_FREE_SPACE)?.intValue;
+      this.incomingFreeSpace = statsPacket.find(ECTagNames.EC_TAG_STATS_INCOMING_FREE_SPACE)?.intValue;
+      this.cpuMilliseconds = statsPacket.find(ECTagNames.EC_TAG_STATS_CPU_MILLISECONDS)?.intValue;
+      this.residentMemoryBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_RESIDENT_MEMORY_BYTES)?.intValue;
+      this.activeConnections = statsPacket.find(ECTagNames.EC_TAG_STATS_ACTIVE_CONNECTIONS)?.intValue;
+      this.uptimeSeconds = statsPacket.find(ECTagNames.EC_TAG_STATS_UPTIME_SECONDS)?.intValue;
+      this.sessionSentBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_SESSION_SENT_BYTES)?.intValue;
+      this.sessionReceivedBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_SESSION_RECEIVED_BYTES)?.intValue;
+      this.totalSentBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_TOTAL_SENT_BYTES)?.intValue;
+      this.totalReceivedBytes = statsPacket.find(ECTagNames.EC_TAG_STATS_TOTAL_RECEIVED_BYTES)?.intValue;
+      this.upOverhead = statsPacket.find(ECTagNames.EC_TAG_STATS_UP_OVERHEAD)?.intValue;
+      this.downOverhead = statsPacket.find(ECTagNames.EC_TAG_STATS_DOWN_OVERHEAD)?.intValue;
+      this.bannedCount = statsPacket.find(ECTagNames.EC_TAG_STATS_BANNED_COUNT)?.intValue;
+      this.sharedFileCount = statsPacket.find(ECTagNames.EC_TAG_STATS_SHARED_FILE_COUNT)?.intValue;
+      this.buddyServed = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED)?.intValue;
+      this.buddyServedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED_LIMIT)?.intValue;
+      this.kadDistribution = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_DISTRIBUTION)?.bytesValue;
+      this.applyKadAndVersionStats(statsPacket);
+   }
+
+   private applyKadAndVersionStats(statsPacket: ECPacket): void {
+      const kadFirewalledUdpRaw = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_FIREWALLED_UDP)?.intValue;
+      this.kadFirewalledUdp = kadFirewalledUdpRaw !== undefined ? kadFirewalledUdpRaw !== 0n : undefined;
+      this.kadIndexedSources = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_INDEXED_SOURCES)?.intValue;
+      this.kadIndexedKeywords = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_INDEXED_KEYWORDS)?.intValue;
+      this.kadIndexedNotes = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_INDEXED_NOTES)?.intValue;
+      this.kadIndexedLoad = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_INDEXED_LOAD)?.intValue;
+      const kadIpRaw = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_IP_ADDRESS)?.intValue;
+      this.kadIpAddress = kadIpRaw !== undefined ? ipFromUint32(kadIpRaw) : undefined;
+      const kadInLanModeRaw = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_IN_LAN_MODE)?.intValue;
+      this.kadInLanMode = kadInLanModeRaw !== undefined ? kadInLanModeRaw !== 0n : undefined;
+      const buddyStatusRaw = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_STATUS)?.intValue;
+      this.buddyStatus = buddyStatusRaw !== undefined ? Number(buddyStatusRaw) : undefined;
+      const buddyIpRaw = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_IP)?.intValue;
+      this.buddyIp = buddyIpRaw !== undefined ? ipFromUint32(buddyIpRaw) : undefined;
+      const buddyPortRaw = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_PORT)?.intValue;
+      this.buddyPort = buddyPortRaw !== undefined ? Number(buddyPortRaw) : undefined;
+      const versionCheckLatestTag = statsPacket.find(ECTagNames.EC_TAG_GENERAL_VERSION_CHECK_LATEST);
+      const versionCheckOutdatedTag = statsPacket.find(ECTagNames.EC_TAG_GENERAL_VERSION_CHECK_OUTDATED);
+      this.versionCheckLatest = versionCheckLatestTag?.stringValue;
+      this.versionCheckTimestamp = statsPacket.find(ECTagNames.EC_TAG_GENERAL_VERSION_CHECK_TIMESTAMP)?.intValue;
+      this.versionCheckOutdated =
+         versionCheckLatestTag !== undefined || versionCheckOutdatedTag !== undefined
+            ? versionCheckOutdatedTag !== undefined
+            : undefined;
+   }
+
+   private applyConnState(connStateTag: ECTag): void {
       const bitmask = connStateTag.intValue ?? 0n;
       this.ed2kConnected = (bitmask & 0x01n) !== 0n;
       this.ed2kConnecting = (bitmask & 0x02n) !== 0n;
@@ -328,6 +455,9 @@ export class Status implements ECFetchable {
       }
       this.ed2kId = connStateTag.findChild(ECTagNames.EC_TAG_ED2K_ID)?.intValue;
       this.hasLowId = this.ed2kId !== undefined ? this.ed2kId < HIGHEST_LOWID_ED2K_KAD : undefined;
+      this.clientId = connStateTag.findChild(ECTagNames.EC_TAG_CLIENT_ID)?.intValue;
+      const kadIdRaw = connStateTag.findChild(ECTagNames.EC_TAG_KAD_ID)?.intValue;
+      this.kadId = kadIdRaw !== undefined ? kadIdRaw.toString(16).padStart(32, "0") : undefined;
       this.ed2kConnectedSince = connStateTag.findChild(ECTagNames.EC_TAG_ED2K_CONNECTED_SINCE)?.intValue;
       this.kadConnectedSince = connStateTag.findChild(ECTagNames.EC_TAG_KAD_CONNECTED_SINCE)?.intValue;
       const ipv6StateRaw = connStateTag.findChild(ECTagNames.EC_TAG_IPV6_STATE)?.intValue;

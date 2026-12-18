@@ -209,7 +209,7 @@ export class ECUInt64Tag extends ECIntegerTag {
    }
 }
 
-class ECUInt128Tag extends ECTag {
+export class ECUInt128Tag extends ECTag {
    public readonly value: bigint;
 
    public constructor(name: number, value: bigint, children: readonly ECTag[] = []) {

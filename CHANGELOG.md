@@ -7,6 +7,18 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
+## [4.5.0] - 2026-12-18
+
+### Added
+
+- `Status`: decoded the remaining `EC_OP_STATS` and `EC_OP_GET_CONNSTATE` fields: Kad node diagnostics (`kadFirewalledUdp`,
+  `kadIndexedSources`, `kadIndexedKeywords`, `kadIndexedNotes`, `kadIndexedLoad`, `kadIpAddress`, `kadInLanMode`), Kad buddy state
+  (`ECBuddyStatus` enum, `buddyStatus`, `buddyIp`, `buddyPort`), version check results (`versionCheckLatest`,
+  `versionCheckTimestamp`, `versionCheckOutdated`), effective client ID (`clientId`, `EC_TAG_CLIENT_ID`), and 128-bit Kad node ID
+  (`kadId`, `EC_TAG_KAD_ID`, 32-char lowercase hex).
+- `ECTags`: exported `ECUInt128Tag`.
+- REPL: displayed `kadId`, Kad diagnostics, buddy state, and version check result in `tests/repl/views/status.ts` when present.
+
 ## [4.4.0] - 2026-12-16
 
 ### Added
