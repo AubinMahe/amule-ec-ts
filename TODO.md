@@ -314,6 +314,12 @@ _staged publishing_ requiring two-factor authentication (2FA) to approve:
 1. **Trigger the publish workflow** on the tag (`vX.Y.Z`, branches are refused):
 
    ```bash
+   npm run release   # runs: gh workflow run publish.yml --ref v$npm_package_version
+   ```
+
+   Or manually for a specific tag:
+
+   ```bash
    gh workflow run publish.yml --ref vX.Y.Z
    ```
 
