@@ -7,12 +7,23 @@ function statsReply(): ec.ECPacket {
    const packet = new ec.ECPacket(ec.ECOpcode.EC_OP_STATS);
    packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_UL_SPEED, 1_000n));
    packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_DL_SPEED, 2_000n));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_UL_SPEED_LIMIT, 50_000));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_DL_SPEED_LIMIT, 200_000));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_UL_QUEUE_LEN, 12));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_TOTAL_SRC_COUNT, 345));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_ED2K_USERS, 10_000));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_KAD_USERS, 20_000));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_ED2K_FILES, 30_000));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_KAD_FILES, 40_000));
+   packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_KAD_NODES, 500));
    packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_TEMP_FREE_SPACE, 500_000_000n));
    packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_INCOMING_FREE_SPACE, 300_000_000n));
    packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_CPU_MILLISECONDS, 12_345n));
    packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_RESIDENT_MEMORY_BYTES, 67_890_000n));
    packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_ACTIVE_CONNECTIONS, 42));
    packet.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_STATS_UPTIME_SECONDS, 3_600));
+   packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_SESSION_SENT_BYTES, 1_111_111n));
+   packet.add(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_STATS_SESSION_RECEIVED_BYTES, 2_222_222n));
    return packet;
 }
 
@@ -25,8 +36,12 @@ function connStateTag(options: {
    serverName?: string;
    ed2kConnectedSince?: number;
    kadConnectedSince?: number;
+   networksEnabled?: number;
 }): ec.ECTag {
    const children: ec.ECTag[] = [];
+   if (options.networksEnabled !== undefined) {
+      children.push(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_NETWORKS_ENABLED, options.networksEnabled));
+   }
    if (options.ed2kId !== undefined) {
       children.push(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_ED2K_ID, options.ed2kId));
    }
@@ -65,6 +80,7 @@ describe("Status.fetch", () => {
                serverName: "eMule Security",
                ed2kConnectedSince: 1_735_689_600,
                kadConnectedSince: 1_735_689_700,
+               networksEnabled: 0x03,
             }),
          ),
       );
@@ -94,6 +110,18 @@ describe("Status.fetch", () => {
       assert.equal(status.residentMemoryBytes, 67_890_000n);
       assert.equal(status.activeConnections, 42n);
       assert.equal(status.uptimeSeconds, 3_600n);
+      assert.equal(status.uploadSpeedLimit, 50_000n);
+      assert.equal(status.downloadSpeedLimit, 200_000n);
+      assert.equal(status.uploadQueueLength, 12n);
+      assert.equal(status.totalSourceCount, 345n);
+      assert.equal(status.ed2kUsers, 10_000n);
+      assert.equal(status.kadUsers, 20_000n);
+      assert.equal(status.ed2kFiles, 30_000n);
+      assert.equal(status.kadFiles, 40_000n);
+      assert.equal(status.kadNodes, 500n);
+      assert.equal(status.sessionSentBytes, 1_111_111n);
+      assert.equal(status.sessionReceivedBytes, 2_222_222n);
+      assert.deepEqual(status.networksEnabled, { ed2k: true, kad: true });
    });
 
    it("decodes IPv6 advertising state, buddy served stats, and optional Kad distribution", async () => {
