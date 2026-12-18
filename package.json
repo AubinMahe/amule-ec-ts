@@ -63,7 +63,7 @@
       "pack-release"    : "npm pack",
       "prepack"         : "npm run build",
       "prepare"         : "npm run build",
-      "release"         : "gh workflow run publish.yml --ref v$npm_package_version",
+      "release"         : "node scripts/release.mjs",
       "repl"            : "npm run build:tests && node ./dist-tests/tests/repl/main.js",
       "repl-run"        : "npm run build:tests && node scripts/repl-run.mjs",
       "smoke-test:ro"   : "npm run build && node --env-file=../aMuleNodeJS/.env scripts/smoke-test.mjs",
