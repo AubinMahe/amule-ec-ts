@@ -4,10 +4,6 @@ This file tracks open work only. Once a task is completed, delete its entry from
 `- **Status**: Completed` (completed changes belong in `CHANGELOG.md`). If a technical or design decision is worth keeping for
 future reference, record it in `CHOICES.md` instead.
 
-This file tracks open work only. Once a task is completed, delete its entry from this file rather than marking it
-`- **Status**: Completed` (completed changes belong in `CHANGELOG.md`). If a technical or design decision is worth keeping for
-future reference, record it in `CHOICES.md` instead.
-
 ## Tags, declared but not decoded
 
 Below this point is the result of a full audit (2026-08-31) of every `ECTagNames.ts` entry against its actual C++ usage - see
