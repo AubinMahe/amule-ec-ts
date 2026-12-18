@@ -275,30 +275,20 @@ _staged publishing_ requiring two-factor authentication (2FA) to approve:
    git push origin vX.Y.Z
    ```
 
-1. **Trigger the publish workflow** on the tag (`vX.Y.Z`, branches are refused):
+1. **Trigger, monitor, and approve the staged release** (checks `npm login`, dispatches `publish.yml` on `vX.Y.Z` if not already
+   staged, waits for automated validation to finish, then runs `npm stage approve` for 2FA / YubiKey):
 
    ```bash
-   npm run release   # runs: gh workflow run publish.yml --ref v$npm_package_version
+   npm run release              # uses package.json version (v$npm_package_version)
+   npm run release -- vX.Y.Z    # or target an explicit tag
    ```
 
-   Or manually for a specific tag:
+   Or step-by-step manually:
 
    ```bash
    gh workflow run publish.yml --ref vX.Y.Z
-   ```
-
-   Or on GitHub: Actions -> "Publish to npm" -> "Run workflow" -> select tag
-
-1. **Monitor the workflow**:
-
-   ```bash
    gh run list --workflow=publish.yml --limit 1
    gh run watch
-   ```
-
-1. **Approve the staged release** (requires 2FA / WebAuthn key):
-
-   ```bash
    npm stage list
    npm stage approve <stage-id>
    ```
