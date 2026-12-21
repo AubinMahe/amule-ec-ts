@@ -20,7 +20,7 @@ import {
    computeX25519SharedSecret,
    buildAEADTranscript,
 } from "./ECAEADCipher.js";
-import { ECSRPClient } from "./ECSRP.js";
+import { ECSRPClient, SRP_PROFILE_BYTES } from "./ECSRP.js";
 import type { ECAuthFailReason } from "./ECAuthFailReason.js";
 
 const debug = debuglog("amule-ec:connection");
@@ -264,6 +264,7 @@ export class ECConnection extends events.EventEmitter {
       ECOpcode.EC_OP_GET_CLIENT_HISTORY,
       ECOpcode.EC_OP_GET_CHAT_SESSIONS,
       ECOpcode.EC_OP_GET_CHAT_MESSAGES,
+      ECOpcode.EC_OP_GET_KAD_LOOKUPS,
    ]);
 
    /**
@@ -583,6 +584,9 @@ export class ECConnection extends events.EventEmitter {
       authRequest.add(new ECCustomTag(ECTagNames.EC_TAG_CAN_SEARCH_LIST, new Uint8Array()));
       // Unconditional too - see ECCapabilities.partialUpdate's doc.
       authRequest.add(new ECCustomTag(ECTagNames.EC_TAG_CAN_PARTIAL_UPDATE, new Uint8Array()));
+      // Unconditional too (aMule #2927): enables paged first EC_OP_GET_UPDATE replies marked
+      // with EC_TAG_UPDATE_MORE. Not echoed on AUTH_OK; older daemons ignore it.
+      authRequest.add(new ECCustomTag(ECTagNames.EC_TAG_CAN_PAGED_UPDATE, new Uint8Array()));
       // Unconditional too - see ECCapabilities.clientHistory's doc.
       authRequest.add(new ECCustomTag(ECTagNames.EC_TAG_CAN_CLIENT_HISTORY, new Uint8Array()));
 
@@ -645,6 +649,7 @@ export class ECConnection extends events.EventEmitter {
       this.remoteCapabilities.searchMetadata = reply.has(ECTagNames.EC_TAG_CAN_SEARCH_METADATA);
       this.remoteCapabilities.kadLookups = reply.has(ECTagNames.EC_TAG_CAN_KAD_LOOKUPS);
       this.remoteCapabilities.deleteComplete = reply.has(ECTagNames.EC_TAG_CAN_DELETE_COMPLETE);
+      this.remoteCapabilities.clientBan = reply.has(ECTagNames.EC_TAG_CAN_CLIENT_BAN);
       this.sessionId = reply.find(ECTagNames.EC_TAG_SESSION_ID)?.intValue;
    }
 
@@ -658,9 +663,15 @@ export class ECConnection extends events.EventEmitter {
    ): Promise<ECPacket> {
       const srpBTag = saltPacket.find(ECTagNames.EC_TAG_SRP_B);
       const srpSaltTag = saltPacket.find(ECTagNames.EC_TAG_SRP_SALT);
+      const srpProfileTag = saltPacket.find(ECTagNames.EC_TAG_SRP_PROFILE);
       const cipherTag = saltPacket.find(ECTagNames.EC_TAG_AEAD_CIPHER);
       const serverNonceTag = saltPacket.find(ECTagNames.EC_TAG_AEAD_SERVER_NONCE);
       const serverPubKeyTag = saltPacket.find(ECTagNames.EC_TAG_AEAD_SERVER_PUBKEY);
+
+      const srpProfile = srpProfileTag?.bytesValue;
+      if (!srpProfile || !Buffer.from(srpProfile).equals(SRP_PROFILE_BYTES)) {
+         throw new Error("Unsupported SRP profile");
+      }
 
       const rawCipherId = Number(cipherTag?.intValue ?? cipherTag?.bytesValue?.[0]);
       if (rawCipherId !== 1 && rawCipherId !== 2) {

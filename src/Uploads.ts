@@ -6,7 +6,7 @@ import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
 import type { ECTag } from "./ECTags.js";
-import { ECUInt8Tag, ECUInt32Tag, ECHash16Tag } from "./ECTags.js";
+import { ECUInt8Tag, ECUInt32Tag, ECHash16Tag, ECStringTag } from "./ECTags.js";
 import { ipFromUint32 } from "./Update.js";
 
 const debug = debuglog("amule-ec:uploads");
@@ -276,5 +276,50 @@ export class Uploads implements ECFetchable {
          throw new Error(`Expected EC_OP_NOOP, received opcode 0x${reply.opcode.toString(16)}.`);
       }
       debug("swapClientToAnotherFile: clientEcid=%s, fileHash=%s", clientEcid, fileHash);
+   }
+
+   /**
+    * Bans a connected client for uploads - EC_OP_CLIENT_BAN.
+    *
+    * Added in aMule 3.3.0 (#2901). Requires server capability `EC_TAG_CAN_CLIENT_BAN`
+    * (advertised in `remoteCapabilities.clientBan`). Ends any active upload slot held by
+    * the client before banning it. Replies `EC_OP_NOOP` on success (including if already
+    * banned) or `EC_OP_FAILED` + `EC_TAG_STRING` when no live client matches `clientEcid`.
+    */
+   public async banClient(clientEcid: bigint): Promise<void> {
+      await this.setClientBan(clientEcid, true);
+   }
+
+   /**
+    * Lifts an upload ban on a connected client - EC_OP_CLIENT_UNBAN.
+    *
+    * Added in aMule 3.3.0 (#2901). Requires server capability `EC_TAG_CAN_CLIENT_BAN`
+    * (advertised in `remoteCapabilities.clientBan`). Leaves a currently uploading client
+    * untouched if not banned. Replies `EC_OP_NOOP` on success or `EC_OP_FAILED` +
+    * `EC_TAG_STRING` when no live client matches `clientEcid`.
+    */
+   public async unbanClient(clientEcid: bigint): Promise<void> {
+      await this.setClientBan(clientEcid, false);
+   }
+
+   private async setClientBan(clientEcid: bigint, ban: boolean): Promise<void> {
+      const opcode = ban ? ECOpcode.EC_OP_CLIENT_BAN : ECOpcode.EC_OP_CLIENT_UNBAN;
+      const opName = ban ? "EC_OP_CLIENT_BAN" : "EC_OP_CLIENT_UNBAN";
+      if (!this.connection.remoteCapabilities.clientBan) {
+         throw new Error(`Server does not support ${opName} (EC_TAG_CAN_CLIENT_BAN not advertised).`);
+      }
+      const request = new ECPacket(opcode);
+      request.add(new ECUInt32Tag(ECTagNames.EC_TAG_CLIENT, Number(clientEcid)));
+      const reply = await this.connection.request(request);
+      if (reply.opcode === ECOpcode.EC_OP_FAILED) {
+         const reasonTag = reply.find(ECTagNames.EC_TAG_STRING);
+         const fallback = ban ? `Failed to ban client ${clientEcid}.` : `Failed to unban client ${clientEcid}.`;
+         const reason = reasonTag instanceof ECStringTag ? reasonTag.value : fallback;
+         throw new Error(reason);
+      }
+      if (reply.opcode !== ECOpcode.EC_OP_NOOP) {
+         throw new Error(`Expected EC_OP_NOOP, received opcode 0x${reply.opcode.toString(16)}.`);
+      }
+      debug("%s: clientEcid=%s", ban ? "banClient" : "unbanClient", clientEcid);
    }
 }

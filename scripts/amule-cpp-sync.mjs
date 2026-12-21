@@ -586,9 +586,12 @@ function runCommitReview(amuleRepo, baselineCommit, targetRef, tsUsage) {
       const touchedTags = new Set();
       const touchedOpcodes = new Set();
       const addedSymbols = new Set();
+      const addedCapabilityTags = new Set();
       const removedHandlerSymbols = new Set();
+      const authFramingSignals = new Set();
       let hasNonCommentCodeChange = false;
-      let addsFailureReply = false;
+      let addsAuthFailureReply = false;
+      let addsHandlerFailureReply = false;
       let touchesAuthOrFraming = false;
       let currentFile = "";
       let touchesCoreEcFile = false;
@@ -604,10 +607,9 @@ function runCommitReview(amuleRepo, baselineCommit, targetRef, tsUsage) {
             ) {
                touchesCoreEcFile = true;
             }
-            if (
-               /ECSocket\.|ECCrypt\.|ECSRP/.test(currentFile)
-            ) {
+            if (/ECSocket\.|ECCrypt\.|ECSRP/.test(currentFile)) {
                touchesAuthOrFraming = true;
+               authFramingSignals.add(currentFile);
             }
             continue;
          }
@@ -626,26 +628,37 @@ function runCommitReview(amuleRepo, baselineCommit, targetRef, tsUsage) {
             currentFile.startsWith("src/ExternalConn.") ||
             currentFile.startsWith("src/ECSpecialCoreTags.") ||
             currentFile === "src/ECSpecialMuleTags.cpp";
+         const isCoreCodeLine = !isDocFile && isCoreOrAbstract && !isCommentOrBlankCppLine(body);
 
          for (const m of body.matchAll(/\b(EC_TAG_[A-Z0-9_]*[A-Z0-9])\b/g)) {
             touchedTags.add(m[1]);
-            if (isAdded) addedSymbols.add(m[1]);
-            if (/^EC_TAG_(?:SRP_|AEAD_|AUTH_|PASSWD_)/.test(m[1])) {
+            if (isAdded) {
+               addedSymbols.add(m[1]);
+               if (isCoreCodeLine && m[1].startsWith("EC_TAG_CAN_")) {
+                  addedCapabilityTags.add(m[1]);
+               }
+            }
+            if (isCoreCodeLine && /^EC_TAG_(?:SRP_|AEAD_|AUTH_|PASSWD_)/.test(m[1])) {
                touchesAuthOrFraming = true;
+               authFramingSignals.add(m[1]);
             }
          }
          for (const m of body.matchAll(/\b(EC_OP_[A-Z0-9_]*[A-Z0-9])\b/g)) {
             touchedOpcodes.add(m[1]);
             if (isAdded) addedSymbols.add(m[1]);
-            if (/^EC_OP_AUTH_/.test(m[1])) {
+            if (isCoreCodeLine && /^EC_OP_AUTH_(?:REQ|SALT|PASSWD|FAIL)\b/.test(m[1])) {
                touchesAuthOrFraming = true;
+               authFramingSignals.add(m[1]);
             }
          }
 
-         if (!isDocFile && isCoreOrAbstract && !isCommentOrBlankCppLine(body)) {
+         if (isCoreCodeLine) {
             hasNonCommentCodeChange = true;
-            if (isAdded && /\b(?:EC_OP_FAILED|EC_OP_AUTH_FAIL)\b/.test(body)) {
-               addsFailureReply = true;
+            if (isAdded && /\b(?:EC_OP_AUTH_FAIL|AuthFailure\s*\()/.test(body)) {
+               addsAuthFailureReply = true;
+            }
+            if (isAdded && /\bEC_OP_FAILED\b/.test(body)) {
+               addsHandlerFailureReply = true;
             }
             if (!isAdded) {
                const removedCase = /\bcase\s+(EC_(?:OP|TAG)_[A-Z0-9_]*[A-Z0-9])\b/.exec(body);
@@ -725,21 +738,43 @@ function runCommitReview(amuleRepo, baselineCommit, targetRef, tsUsage) {
          textLower,
       );
 
+      const addsFailureReply = addsAuthFailureReply || addsHandlerFailureReply;
+      const authSignalList = [...authFramingSignals].sort();
+      const capTagList = [...addedCapabilityTags].sort();
+      const isPurelyNewSurface =
+         category === "new-or-unported-surface" ||
+         (unimplementedSymbols.length > 0 &&
+            implementedSymbols.every(
+               (sym) =>
+                  sym === "EC_OP_NOOP" ||
+                  sym === "EC_OP_FAILED" ||
+                  sym === "EC_OP_AUTH_OK" ||
+                  sym === "EC_TAG_STRING" ||
+                  sym === "EC_TAG_CLIENT",
+            ));
+
       let impact = "additive";
+      let impactReason = "";
       if (category === "doc-or-comment-only" || category === "client-side-ec") {
          impact = "none";
-      } else if (
-         droppedPortedHandlers.length > 0 ||
-         (touchesAuthOrFraming && (mentionsBreaking || addsFailureReply))
-      ) {
+         impactReason = category === "doc-or-comment-only" ? "documentation/comment-only change" : "C++ client-side EC only";
+      } else if (droppedPortedHandlers.length > 0) {
          impact = "breaking";
-      } else if (
-         category === "mixed-ported-and-new" &&
-         mentionsReplace
-      ) {
+         impactReason = `drops server handler for ported symbol(s): ${droppedPortedHandlers.join(", ")}`;
+      } else if (touchesAuthOrFraming && (mentionsBreaking || addsAuthFailureReply)) {
+         impact = "breaking";
+         const triggers = [];
+         if (addsAuthFailureReply) triggers.push("adds EC_OP_AUTH_FAIL / AuthFailure()");
+         if (mentionsBreaking) triggers.push("commit message mentions breaking/retired/required change");
+         impactReason = `auth/framing code modified (${authSignalList.join(", ")}) + ${triggers.join(" & ")}`;
+      } else if (category === "mixed-ported-and-new" && mentionsReplace) {
          impact = "degraded-compat";
+         impactReason = "replaces or deprecates ported symbols with new EC surface (fallback expected)";
+      } else if (touchesAuthOrFraming) {
+         impact = "guard-or-extension";
+         impactReason = `non-breaking auth/framing change (${authSignalList.join(", ")})`;
       } else if (
-         addsFailureReply ||
+         (addsHandlerFailureReply && !isPurelyNewSurface) ||
          (category === "behavior-change-on-ported" && mentionsGuardOrRefusal) ||
          (touchesCoreEcFile &&
             ecFiles.includes("src/ECSpecialMuleTags.cpp") &&
@@ -747,8 +782,20 @@ function runCommitReview(amuleRepo, baselineCommit, targetRef, tsUsage) {
             !unimplementedSymbols.length)
       ) {
          impact = "guard-or-extension";
+         impactReason = addsHandlerFailureReply
+            ? "adds EC_OP_FAILED guard on ported handler(s)"
+            : "adds server-side validation/guard on ported protocol";
       } else if (category === "behavior-change-on-ported") {
          impact = mentionsBackwardCompat ? "additive" : "guard-or-extension";
+         impactReason = mentionsBackwardCompat
+            ? "backward-compatible behavior change on ported protocol"
+            : "behavior change on ported protocol (verify compatibility)";
+      } else if (capTagList.length > 0) {
+         impact = "additive";
+         impactReason = `optional capability advertised (${capTagList.join(", ")}); ignored by older clients`;
+      } else {
+         impact = "additive";
+         impactReason = "additive EC surface (no impact on existing protocol)";
       }
 
       ecCommits.push({
@@ -760,8 +807,12 @@ function runCommitReview(amuleRepo, baselineCommit, targetRef, tsUsage) {
          ecFiles,
          category,
          impact,
+         impactReason,
          addsFailureReply,
+         addsAuthFailureReply,
+         addsHandlerFailureReply,
          touchesAuthOrFraming,
+         authFramingSignals: authSignalList,
          droppedPortedHandlers,
          implementedSymbols: implementedSymbols.sort(),
          unimplementedSymbols: unimplementedSymbols.sort(),
@@ -1110,26 +1161,23 @@ function assessPullSafety(enumDiff, commitReview, tsUsage) {
 
    for (const c of commitReview.ecCommits) {
       if (c.impact === "breaking") {
-         const details =
-            c.droppedPortedHandlers.length > 0
-               ? `drops handler for ${c.droppedPortedHandlers.join(", ")}`
-               : "breaking auth/framing change";
+         const details = c.impactReason || "breaking auth/framing change";
          blockers.push({
             kind: "breaking-commit",
             ref: c.short,
-            reason: `${c.short} (${c.date}) ${c.subject} (${details}).`,
+            reason: `${c.short} (${c.date}) ${c.subject} — ${details}.`,
          });
       } else if (c.impact === "degraded-compat") {
          caveats.push({
             kind: "degraded-compat",
             ref: c.short,
-            reason: `${c.short} (${c.date}) ${c.subject} — backward-compatible fallback exists, but new functionality is not exposed yet.`,
+            reason: `${c.short} (${c.date}) ${c.subject} — ${c.impactReason || "backward-compatible fallback exists, but new functionality is not exposed yet"}.`,
          });
       } else if (c.impact === "guard-or-extension") {
          caveats.push({
             kind: "guard-or-extension",
             ref: c.short,
-            reason: `${c.short} (${c.date}) ${c.subject} — new server-side guard or optional extension on ported protocol.`,
+            reason: `${c.short} (${c.date}) ${c.subject} — ${c.impactReason || "new server-side guard or optional extension on ported protocol"}.`,
          });
       }
    }
@@ -1478,6 +1526,9 @@ function printTextReport(report) {
    const docCommits = commitReview.ecCommits.filter((c) => c.category === "doc-or-comment-only");
    for (const c of actionableCommits) {
       console.log(`- [${c.impact} | ${c.category}] ${c.short} (${c.date}) ${c.subject}`);
+      if (c.impactReason) {
+         console.log(`    reason        : ${c.impactReason}`);
+      }
       if (c.implementedSymbols.length > 0) {
          console.log(`    ported symbols: ${c.implementedSymbols.join(", ")}`);
       }
@@ -1643,7 +1694,13 @@ function main() {
       ...allTsOpcodes.keys(),
    ]);
    const todoContent = readFileSync(join(opts.tsRepo, "TODO.md"), "utf8");
+   const choicesContent = readFileSync(join(opts.tsRepo, "CHOICES.md"), "utf8");
    const tracked = parseTrackedItemsFromTodo(todoContent, knownSymbols);
+   for (const m of choicesContent.matchAll(/\b(EC_(?:TAG|OP)_[A-Z0-9_]*[A-Z0-9])\b/g)) {
+      if (knownSymbols.has(m[1])) {
+         tracked.trackedSymbols.add(m[1]);
+      }
+   }
 
    const missingEnums = [];
    const valueMismatches = [];

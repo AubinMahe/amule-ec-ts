@@ -1216,3 +1216,192 @@ describe("Preferences.setConnections bindAddress validation (#2776)", () => {
       assert.equal(fake.sent.length, 2);
    });
 });
+
+describe("Preferences extended tags", () => {
+   it("decodes GENERAL capability tags (PCP / NAT-T uTP / NAT-T QUIC)", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      reply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_GENERAL, new Uint8Array(), [
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_USER_NICK, "a"),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_GENERAL_PCP_AVAILABLE, 1),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_GENERAL_NATT_UTP_AVAILABLE, 1),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_GENERAL_NATT_QUIC_AVAILABLE, 0),
+         ]),
+      );
+      fake.queueReply(reply);
+
+      const prefs = await preferences.getGeneral();
+      assert.equal(prefs.pcpAvailable, true);
+      assert.equal(prefs.nattUtpAvailable, true);
+      assert.equal(prefs.nattQuicAvailable, false);
+   });
+
+   it("round-trips CONNECTIONS IPv6/NAT-T/extraUploadSlots tags", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      reply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_CONNECTIONS, new Uint8Array(), [
+            new ec.ECCustomTag(ec.ECTagNames.EC_TAG_CONN_EXTRA_UPLOAD_SLOTS, new Uint8Array()),
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CONN_ADDRESS_FAMILIES, 2),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6, 1),
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6_MODE, 3),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, 1),
+         ]),
+      );
+      fake.queueReply(reply);
+      const prefs = await preferences.getConnections();
+      assert.equal(prefs.extraUploadSlots, true);
+      assert.equal(prefs.addressFamilies, 2);
+      assert.equal(prefs.advertiseIpv6, true);
+      assert.equal(prefs.advertiseIpv6Mode, 3);
+      assert.equal(prefs.nattPreferredTransport, 1);
+
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      await preferences.setConnections(prefs);
+      const sentSection = fake.sent[1]?.find(ec.ECTagNames.EC_TAG_PREFS_CONNECTIONS);
+      assert.ok(sentSection?.findChild(ec.ECTagNames.EC_TAG_CONN_EXTRA_UPLOAD_SLOTS));
+      assert.equal(sentSection?.childInt(ec.ECTagNames.EC_TAG_CONN_ADDRESS_FAMILIES), 2n);
+      assert.equal(sentSection?.childInt(ec.ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6), 1n);
+      assert.equal(sentSection?.childInt(ec.ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6_MODE), 3n);
+      assert.equal(sentSection?.childInt(ec.ECTagNames.EC_TAG_CONN_NATT_PREFERRED_TRANSPORT), 1n);
+   });
+
+   it("round-trips MESSAGEFILTER advanced & captcha explicit booleans", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      reply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_MESSAGEFILTER, new Uint8Array(), [
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_MSGFILTER_ADVANCED, 1),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_MSGFILTER_CAPTCHA, 0),
+         ]),
+      );
+      fake.queueReply(reply);
+      const prefs = await preferences.getMessageFilter();
+      assert.equal(prefs.advanced, true);
+      assert.equal(prefs.captcha, false);
+
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      await preferences.setMessageFilter(prefs);
+      const sent = fake.sent[1]?.find(ec.ECTagNames.EC_TAG_PREFS_MESSAGEFILTER);
+      assert.equal(sent?.childInt(ec.ECTagNames.EC_TAG_MSGFILTER_ADVANCED), 1n);
+      assert.equal(sent?.childInt(ec.ECTagNames.EC_TAG_MSGFILTER_CAPTCHA), 0n);
+   });
+
+   it("decodes read-only EXTERNALCONN_* fields and sends write-only EC_TAG_EXTERNALCONN_PASSWD", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+      const reply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      reply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_REMOTECTRL, new Uint8Array(), [
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_EXTERNALCONN_ENABLED, 1),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_EXTERNALCONN_ADDRESS, "127.0.0.1"),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_EXTERNALCONN_INTERFACE, "lo"),
+            new ec.ECUInt16Tag(ec.ECTagNames.EC_TAG_EXTERNALCONN_PORT, 4712),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_EXTERNALCONN_UPNP, 0),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_EXTERNALCONN_REQUIRE_ENCRYPTION, 1),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_EXTERNALCONN_PASSWD_SET, 1),
+         ]),
+      );
+      fake.queueReply(reply);
+      const prefs = await preferences.getRemoteControls();
+      assert.deepEqual(prefs.externalConn, {
+         enabled: true,
+         address: "127.0.0.1",
+         interfaceName: "lo",
+         port: 4712,
+         upnpEnabled: false,
+         requireEncryption: true,
+         passwordSet: true,
+      });
+
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      assert.ok(prefs.externalConn);
+      await preferences.setRemoteControls({
+         ...prefs,
+         externalConn: { ...prefs.externalConn, passwordHash: "a".repeat(32) },
+      });
+      const sent = fake.sent[1]?.find(ec.ECTagNames.EC_TAG_PREFS_REMOTECTRL);
+      assert.ok(sent?.findChild(ec.ECTagNames.EC_TAG_EXTERNALCONN_PASSWD) instanceof ec.ECHash16Tag);
+      assert.equal(sent?.findChild(ec.ECTagNames.EC_TAG_EXTERNALCONN_PORT), undefined);
+   });
+
+   it("round-trips SERVERS urlList & ed2kAcceleratedPublication, FILES reverify/mediaAvail, DIRECTORIES allowedRoots, KADEMLIA flags", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+
+      // SERVERS
+      const srvReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      srvReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_SERVERS, new Uint8Array(), [
+            new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SERVERS_URL_LIST, new Uint8Array(), [
+               new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "https://example.org/server.met"),
+            ]),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SERVERS_ED2K_ACCELERATED_PUBLICATION, 1),
+         ]),
+      );
+      fake.queueReply(srvReply);
+      const srv = await preferences.getServers();
+      assert.deepEqual(srv.urlList, ["https://example.org/server.met"]);
+      assert.equal(srv.ed2kAcceleratedPublication, true);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      await preferences.setServers(srv);
+      const sentSrv = fake.sent[1]?.find(ec.ECTagNames.EC_TAG_PREFS_SERVERS);
+      assert.equal(sentSrv?.findChild(ec.ECTagNames.EC_TAG_SERVERS_URL_LIST)?.children.length, 1);
+      assert.equal(sentSrv?.childInt(ec.ECTagNames.EC_TAG_SERVERS_ED2K_ACCELERATED_PUBLICATION), 1n);
+
+      // FILES
+      const filesReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      filesReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_FILES, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_FILES_SHARED_REVERIFY_DAYS, 30),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_FILES_MEDIA_METADATA_AVAILABLE, 1),
+         ]),
+      );
+      fake.queueReply(filesReply);
+      const files = await preferences.getFiles();
+      assert.equal(files.sharedReverifyDays, 30);
+      assert.equal(files.mediaMetadataAvailable, true);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      await preferences.setFiles(files);
+      const sentFiles = fake.sent[3]?.find(ec.ECTagNames.EC_TAG_PREFS_FILES);
+      assert.equal(sentFiles?.childInt(ec.ECTagNames.EC_TAG_FILES_SHARED_REVERIFY_DAYS), 30n);
+      assert.equal(sentFiles?.findChild(ec.ECTagNames.EC_TAG_FILES_MEDIA_METADATA_AVAILABLE), undefined);
+
+      // DIRECTORIES
+      const dirsReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      dirsReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_DIRECTORIES, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_DIRECTORIES_ALLOWED_ROOTS, 2, [
+               new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "/media/nas"),
+               new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "/srv/incoming"),
+            ]),
+         ]),
+      );
+      fake.queueReply(dirsReply);
+      const dirs = await preferences.getDirectories();
+      assert.deepEqual(dirs.allowedRoots, ["/media/nas", "/srv/incoming"]);
+
+      // KADEMLIA
+      const kadReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SET_PREFERENCES);
+      kadReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_PREFS_KADEMLIA, new Uint8Array(), [
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_KADEMLIA_UPDATE_URL, "https://example.org/nodes.dat"),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_KADEMLIA_PROTOCOL10, 1),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_KADEMLIA_STRICT_AICH_PUBLISHERS, 0),
+         ]),
+      );
+      fake.queueReply(kadReply);
+      const kad = await preferences.getKademlia();
+      assert.equal(kad.protocol10, true);
+      assert.equal(kad.strictAichPublishers, false);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      await preferences.setKademlia(kad);
+      const sentKad = fake.sent[6]?.find(ec.ECTagNames.EC_TAG_PREFS_KADEMLIA);
+      assert.equal(sentKad?.childInt(ec.ECTagNames.EC_TAG_KADEMLIA_PROTOCOL10), 1n);
+      assert.equal(sentKad?.childInt(ec.ECTagNames.EC_TAG_KADEMLIA_STRICT_AICH_PUBLISHERS), 0n);
+   });
+});

@@ -85,6 +85,18 @@ export interface ECSearchParams {
    artist?: string;
 }
 
+/**
+ * Lifecycle status of a "View Files" (browse peer shared files) request, sent
+ * verbatim in `EC_TAG_SEARCH_BROWSE_STATUS` (0x0715) - confirmed against
+ * `enum EBrowseStatus` in `src/updownclient.h`.
+ */
+export enum ECBrowseStatus {
+   NONE = 0,
+   IN_PROGRESS = 1,
+   FINISHED = 2,
+   FAILED = 3,
+}
+
 export interface ECSearchProgress {
    state: ECSearchLifecycleState;
    /**
@@ -104,6 +116,13 @@ export interface ECSearchProgress {
     * Decoded from EC_TAG_SEARCH_ED2K_ACTIVE.
     */
    ed2kActive?: boolean;
+   /**
+    * Richer lifecycle discriminator for a browse ("View Files") session, decoded from
+    * `EC_TAG_SEARCH_BROWSE_STATUS` (0x0715). Present only on browse sessions; unlike
+    * `state` (which collapses both `FINISHED` and `FAILED` into `ECSearchLifecycleState.FINISHED`),
+    * this distinguishes a completed browse from a denied/disconnected one.
+    */
+   browseStatus?: ECBrowseStatus;
 }
 
 /**
@@ -248,6 +267,21 @@ export class SearchResult {
     * instead of the parent's.
     */
    public readonly parent: bigint | undefined;
+   /**
+    * Source client's eD2k ID (`EC_TAG_SEARCHFILE_CLIENT_ID`, 0x0712), present on
+    * browse ("View Files") hits so the file can be sourced directly without a lookup.
+    */
+   public readonly clientId: bigint | undefined;
+   /**
+    * Source client's TCP port (`EC_TAG_SEARCHFILE_CLIENT_PORT`, 0x0713), present
+    * alongside `clientId` on browse ("View Files") hits.
+    */
+   public readonly clientPort: number | undefined;
+   /**
+    * Shared directory this file lives in on its source peer
+    * (`EC_TAG_SEARCHFILE_DIRECTORY`, 0x0714), present on browse ("View Files") hits.
+    */
+   public readonly directory: string | undefined;
 
    public constructor(tag: ECTag) {
       this.ecid = tag.intValue ?? 0n;
@@ -264,6 +298,10 @@ export class SearchResult {
       this.kadCommentSearching = parseKadCommentSearching(tag);
       this.media = parseMediaMetadata(tag);
       this.parent = tag.childInt(ECTagNames.EC_TAG_SEARCH_PARENT);
+      this.clientId = tag.childInt(ECTagNames.EC_TAG_SEARCHFILE_CLIENT_ID);
+      const clientPortRaw = tag.childInt(ECTagNames.EC_TAG_SEARCHFILE_CLIENT_PORT);
+      this.clientPort = clientPortRaw !== undefined ? Number(clientPortRaw) : undefined;
+      this.directory = tag.childString(ECTagNames.EC_TAG_SEARCHFILE_DIRECTORY);
    }
 }
 
@@ -367,6 +405,7 @@ export class SearchSession {
       const countTag = reply.find(ECTagNames.EC_TAG_SEARCH_RESULT_COUNT);
       const kadActiveTag = reply.find(ECTagNames.EC_TAG_SEARCH_KAD_ACTIVE);
       const ed2kActiveTag = reply.find(ECTagNames.EC_TAG_SEARCH_ED2K_ACTIVE);
+      const browseStatusTag = reply.find(ECTagNames.EC_TAG_SEARCH_BROWSE_STATUS);
       const progress: ECSearchProgress = {
          state: Number(stateTag?.intValue ?? 0n),
          kind: Number(kindTag?.intValue ?? 0n),
@@ -374,6 +413,7 @@ export class SearchSession {
          resultCount: Number(countTag?.intValue ?? 0n),
          ...(kadActiveTag ? { kadActive: kadActiveTag.intValue !== 0n } : {}),
          ...(ed2kActiveTag ? { ed2kActive: ed2kActiveTag.intValue !== 0n } : {}),
+         ...(browseStatusTag?.intValue !== undefined ? { browseStatus: Number(browseStatusTag.intValue) } : {}),
       };
       debug(
          "progress: id=%s, state=%s, kind=%s, percent=%d, resultCount=%d",

@@ -382,4 +382,43 @@ describe("Update.fetch", () => {
       assert.equal(merged?.connectionRoute, 0x51);
       assert.equal(merged?.nextAskAt, 1_765_000_600n);
    });
+
+   it("loops EC_OP_GET_UPDATE while EC_TAG_UPDATE_MORE is present and merges all pages (#2927)", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.partialUpdate = true;
+      const update = new ec.Update(fake.connection);
+
+      const page1 = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
+      page1.add(
+         new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_PARTFILE, 10, [
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_PARTFILE_NAME, "dl-one.mkv"),
+         ]),
+      );
+      page1.add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_UPDATE_MORE, new Uint8Array()));
+
+      const page2 = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
+      page2.add(
+         new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_KNOWNFILE, 20, [
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_PARTFILE_NAME, "shared-one.mkv"),
+         ]),
+      );
+      page2.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_CLIENT, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT, 30, [new ec.ECStringTag(ec.ECTagNames.EC_TAG_CLIENT_NAME, "PeerA")]),
+         ]),
+      );
+
+      fake.queueReply(page1);
+      fake.queueReply(page2);
+
+      await update.fetch();
+
+      assert.equal(fake.sent.length, 2);
+      assert.equal(update.downloads.length, 1);
+      assert.equal(update.downloads[0]?.name, "dl-one.mkv");
+      assert.equal(update.sharedFiles.length, 1);
+      assert.equal(update.sharedFiles[0]?.name, "shared-one.mkv");
+      assert.equal(update.clients.length, 1);
+      assert.equal(update.clients[0]?.name, "PeerA");
+   });
 });

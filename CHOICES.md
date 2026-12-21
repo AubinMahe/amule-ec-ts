@@ -18,6 +18,18 @@ Guarded on a genuine client opt-in (`EC_TAG_CAN_CHAT_SESSIONS`), unlike most oth
 `ECCapabilities.chatSessions`'s doc) - upstream's own history includes a follow-up fix for exactly the hazard of reusing an
 already-echoed capability tag for a new meaning, which is why this one gets its own number instead.
 
+## Intentionally unused protocol tags
+
+Two active upstream EC tags are deliberately neither negotiated nor sent by `amule-ec-ts` (and kept out of `TODO.md`):
+
+- **`EC_TAG_CAN_CHAT` (`0x0016`)**: legacy chat capability from `amuleGUI` (receive-only queue). `amule-ec-ts` targets the modern
+  session-based chat store via `EC_TAG_CAN_CHAT_SESSIONS` (`0x0027`) exclusively; negotiating `EC_TAG_CAN_CHAT` would risk confusing
+  a daemon echoing the legacy flag with one supporting the session opcodes.
+- **`EC_TAG_SEARCH_REF` (`0x070F`)**: client-side correlation token created for `amuleGUI`'s event-driven architecture (wxWidgets),
+  where a search request yields back to the event loop before its reply arrives. In an `async`/`await` TypeScript client, each
+  `Search.start()` call is already deterministically paired with its own reply by `ECConnection`'s FIFO request queue, so this tag
+  is unnecessary (see `SearchSession`'s doc in `src/Search.ts`).
+
 ## Protocol/REPL coverage
 
 `ECOpcode.ts` declares 96 opcodes. The library wraps all 96 of them; all 96 are covered by a unit test. Only 6 (the auth handshake +
@@ -193,48 +205,65 @@ HKDF-SHA256, AES-128-GCM or ChaCha20-Poly1305 with 64-bit nonces).
 
 ## Comparison with amule-ec-node
 
-[amule-ec-node](https://github.com/vetler/amule-ec-node) is another independent JavaScript client for the same EC protocol.
-`amule-ec-ts` was started without prior knowledge of it, after publishing 2.0.0; had it been found earlier, building on that work
-rather than starting an independent implementation would likely have been the better call. With two separate takes on the same
-protocol now existing, both codebases were reviewed against the aMule C++ source to produce a factual feature comparison.
+[amule-ec-node](https://github.com/got3nks/amule-ec-node) (formerly `vetler/amule-ec-node`) is another independent JavaScript client
+for the same EC protocol. `amule-ec-ts` was started without prior knowledge of it, after publishing 2.0.0; had it been found
+earlier, building on that work rather than starting an independent implementation would likely have been the better call. With two
+separate takes on the same protocol now existing, both codebases were reviewed against the aMule C++ source (re-verified on
+2026-12-21 against `got3nks/amule-ec-node` v3.0.0 / `cf6ca280`) to maintain a factual feature comparison.
 
 |Feature|aMule (C++)|amule-ec-node (JS)|amule-ec-ts (TS)|
 |-|-|-|-|
-|Connection & authentication (salt + double MD5 hash)|✓|✓|✓|
+|Connection & authentication (SRP-6a + legacy MD5 fallback)|✓|✓ (1)|✓ (1)|
+|Session encryption (X25519 / AEAD)|✓|✓ (1)|✓ (1)|
 |zlib packet compression|✓|✗|✓|
-|Push / live notifications|✓|✗|✓|
-|Session encryption (X25519 / AEAD)|✓|✗|✓ (1)|
+|Push / live notifications (`EC_TAG_CAN_NOTIFY`)|✓|✗|✓|
+|Incremental & paged `EC_OP_GET_UPDATE`|✓|partial (2)|✓|
 |Download queue|✓|✓|✓|
-|Alternate source filenames (`EC_TAG_PARTFILE_SOURCE_NAMES`)|✓|✗|✓ (2)|
-|Chunk / gap / requested-block / part-availability status|✓|✓ (3)|✓ (3)|
-|Shared files|✓|✓|✓|
-|Shared directories configuration|✓|✗|✓ (4)|
-|Search (local / global / Kad / web)|✓|✓|✓|
-|Grouped search results|✓|✗|✓|
+|Alternate source filenames (`EC_TAG_PARTFILE_SOURCE_NAMES`)|✓|✓|✓ (3)|
+|Chunk / gap / requested-block / part-availability status|✓|✓ (4)|✓ (4)|
+|Shared files & physical deletion (`EC_OP_KNOWNFILE_DELETE`)|✓|partial (5)|✓|
+|Shared directories configuration (`EC_TAG_CAN_SHAREDDIRS_CONFIG`)|✓|✓ (6)|✓ (6)|
+|Search (local / global / Kad / web / all) & multi-search|✓|partial (7)|✓|
+|Grouped search results (`EC_TAG_SEARCH_PARENT`)|✓|✓|✓|
 |Servers list management|✓|✓|✓|
-|Categories|✓|✓|✓|
-|Upload queue / connected clients|✓|✓|✓|
-|Client history|✓|✗|✓|
-|Kademlia control (start / stop / bootstrap)|✓|✗|✓|
-|Friends|✓|✗|✓|
-|Chat messages|✓|✗|✓|
-|Preferences (get / set)|✓|✓ (5)|✓|
-|Statistics / graphs / tree|✓|✓|✓|
+|Categories (list / create / update / delete)|✓|✓|✓|
+|Upload queue / connected clients & client ban/unban|✓|partial (8)|✓|
+|Client history (`EC_OP_GET_CLIENT_HISTORY`)|✓|✗|✓|
+|Kademlia control & diagnostics (start / stop / bootstrap / lookups / buddy stats)|✓|✗|✓|
+|Friends (manage list / friend slot / browse shared files)|✓|partial (9)|✓|
+|Chat sessions & messages|✓|✗|✓|
+|Preferences (get / set)|✓|partial (10)|✓|
+|Statistics / graphs / tree & incremental logger channel|✓|✓|✓|
 
-(1) Upstream made SRP-6a authentication and AEAD session encryption mandatory in master (#2035). `amule-ec-ts` implements this using
-Node.js >=22 native built-in crypto (X25519, HKDF-SHA256, AES-128-GCM, ChaCha20-Poly1305, BigInt SRP-6a math) with zero runtime
-dependencies, preserving automatic fallback to legacy MD5 challenge/response for older `amuled` versions.
+(1) Upstream made SRP-6a authentication and AEAD session encryption mandatory in master (#2035). Both clients implement the full
+SRP-6a + X25519/AEAD stack using Node.js native crypto with fallback for older `amuled` cores (`amule-ec-node` defaults to
+`encryption: 'require'` and `allowLegacyAuth: false`; `amule-ec-ts` negotiates SRP-6a/AEAD by default with automatic legacy fallback
+and `requireEncryption: true` opt-in).
 
-(2) The daemon delta-encodes this per EC connection - a name is only sent once, and that delta state turns out to be shared across
+(2) `amule-ec-node` negotiates `EC_TAG_CAN_PARTIAL_UPDATE`, but does not yet negotiate `EC_TAG_CAN_PAGED_UPDATE` / loop on
+`EC_TAG_UPDATE_MORE` (#2927).
+
+(3) The daemon delta-encodes this per EC connection - a name is only sent once, and that delta state turns out to be shared across
 every request type touching the same file (download-queue fetch, shared-files fetch, incremental update alike), confirmed against
 `ExternalConn.cpp`. `amule-ec-ts` hides this behind a per-connection cache (`PartFileSourceNames.ts`) so callers don't need to know
 the protocol has this quirk at all.
 
-(3) RLE-decoding then XOR-reconstructing against the previous state, matching aMule's own `RLE_Data::Realloc()` behavior
+(4) RLE-decoding then XOR-reconstructing against the previous state, matching aMule's own `RLE_Data::Realloc()` behavior
 byte-for-byte. `amule-ec-ts` implements this the same way, in `PartFileStatus.ts`, independently confirmed against the same C++
 source.
 
-(4) Guarded behind a negotiated capability check - sending it unconditionally to a daemon predating this opcode was found, live, to
+(5) `amule-ec-node` lists/renames/comments shared files, without `EC_OP_KNOWNFILE_DELETE`.
+
+(6) Guarded behind a negotiated capability check - sending it unconditionally to a daemon predating this opcode was found, live, to
 trip a `wxASSERT` in `ProcessRequest2`.
 
-(5) Scoped to the Connections preferences category; `amule-ec-ts` exposes the full `EC_PREFS_*` selection bitmask.
+(7) `amule-ec-node` supports search start/progress/results/download, but does not negotiate `EC_TAG_CAN_MULTI_SEARCH` (callers must
+serialize searches).
+
+(8) `amule-ec-node` lists the upload queue / clients, without `EC_OP_CLIENT_BAN` / `EC_OP_CLIENT_UNBAN` (#2901).
+
+(9) `amule-ec-node` uses `EC_OP_FRIEND` to browse a client's shared files (`requestClientSharedFiles` / `getClientSharedFiles`),
+without friend-list management (add/remove/friend slot).
+
+(10) `amule-ec-node` covers Connections, Categories, and Directory preferences; `amule-ec-ts` exposes all 13 active `EC_PREFS_*`
+sections.

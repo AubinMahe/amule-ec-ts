@@ -554,3 +554,51 @@ describe("Search.list", () => {
       await expectRejection(search.list(), /EC_OP_SEARCH_LIST/);
    });
 });
+
+describe("SearchResult browse source fields & ECSearchProgress.browseStatus", () => {
+   it("decodes EC_TAG_SEARCHFILE_CLIENT_ID, _CLIENT_PORT, and _DIRECTORY when present and leaves them undefined otherwise", () => {
+      const browseHit = new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_SEARCHFILE, 10, [
+         new ec.ECHash16Tag(ec.ECTagNames.EC_TAG_PARTFILE_HASH, new Uint8Array(Buffer.from(hexHash("b"), "hex"))),
+         new ec.ECStringTag(ec.ECTagNames.EC_TAG_PARTFILE_NAME, "movie.mkv"),
+         new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_SEARCHFILE_CLIENT_ID, 0x01020304),
+         new ec.ECUInt16Tag(ec.ECTagNames.EC_TAG_SEARCHFILE_CLIENT_PORT, 4662),
+         new ec.ECStringTag(ec.ECTagNames.EC_TAG_SEARCHFILE_DIRECTORY, "Films/2026"),
+      ]);
+      const parsed = new ec.SearchResult(browseHit);
+      assert.equal(parsed.clientId, 0x01020304n);
+      assert.equal(parsed.clientPort, 4662);
+      assert.equal(parsed.directory, "Films/2026");
+
+      const regularHit = new ec.SearchResult(searchResultTag({ ecid: 11, hash: hexHash("c"), name: "other.mkv" }));
+      assert.equal(regularHit.clientId, undefined);
+      assert.equal(regularHit.clientPort, undefined);
+      assert.equal(regularHit.directory, undefined);
+   });
+
+   it("decodes EC_TAG_SEARCH_BROWSE_STATUS on browse progress and omits it on non-browse progress", async () => {
+      const fake = createFakeConnection();
+      const session = new ec.SearchSession(fake.connection, 7n);
+
+      const browseFailed = new ec.ECPacket(ec.ECOpcode.EC_OP_SEARCH_PROGRESS);
+      browseFailed.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_STATE, ec.ECSearchLifecycleState.FINISHED));
+      browseFailed.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_KIND, ec.ECSearchType.BROWSE));
+      browseFailed.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_PERCENT, 100));
+      browseFailed.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_SEARCH_RESULT_COUNT, 0));
+      browseFailed.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_BROWSE_STATUS, ec.ECBrowseStatus.FAILED));
+      fake.queueReply(browseFailed);
+
+      const p1 = await session.progress();
+      assert.equal(p1.state, ec.ECSearchLifecycleState.FINISHED);
+      assert.equal(p1.browseStatus, ec.ECBrowseStatus.FAILED);
+
+      const normalProgress = new ec.ECPacket(ec.ECOpcode.EC_OP_SEARCH_PROGRESS);
+      normalProgress.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_STATE, ec.ECSearchLifecycleState.RUNNING));
+      normalProgress.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_KIND, ec.ECSearchType.KAD));
+      normalProgress.add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_SEARCH_LIFECYCLE_PERCENT, 50));
+      normalProgress.add(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_SEARCH_RESULT_COUNT, 5));
+      fake.queueReply(normalProgress);
+
+      const p2 = await session.progress();
+      assert.equal(p2.browseStatus, undefined);
+   });
+});

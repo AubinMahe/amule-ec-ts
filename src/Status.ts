@@ -6,8 +6,9 @@ import { ECOpcode } from "./ECOpcode.js";
 import { ECTagNames } from "./ECTagNames.js";
 import { ECDetailLevel } from "./ECDetailLevel.js";
 import type { ECTag } from "./ECTags.js";
-import { ECCustomTag, ECUInt8Tag, ECIPv4Tag } from "./ECTags.js";
+import { ECCustomTag, ECUInt8Tag, ECIPv4Tag, ECStringTag } from "./ECTags.js";
 import { ipFromUint32 } from "./Update.js";
+import { parseKadBuddyStats, type KadBuddyStats } from "./KadBuddyStats.js";
 
 const debug = debuglog("amule-ec:status");
 
@@ -310,6 +311,22 @@ export class Status implements ECFetchable {
     * `undefined` until a version check has completed.
     */
    public versionCheckOutdated: boolean | undefined;
+   /**
+    * Incremental log lines drained from the daemon's per-connection
+    * `CLoggerAccess` cursor on the last `fetch()` (`EC_TAG_STATS_LOGGER_MESSAGE`,
+    * up to 5000 `EC_TAG_STRING` children per poll). Empty when no new lines were
+    * emitted since the previous poll.
+    *
+    * Each entry carries the raw wire string from `amuled`, which may start with
+    * a single-character severity prefix (`' '` normal, `'!'` critical/status,
+    * `'.'` debug - see `ECLogToText` in `src/LogText.h`).
+    */
+   public loggerMessages: readonly string[] = [];
+   /**
+    * Kad Buddy & NAT-T rendezvous diagnostic counters (`EC_TAG_KAD_BUDDY`, `0x2200`),
+    * present when emitted on `EC_OP_STATS`.
+    */
+   public kadBuddyStats: KadBuddyStats | undefined;
 
    public constructor(public readonly connection: ECConnection) {}
 
@@ -408,6 +425,16 @@ export class Status implements ECFetchable {
       this.buddyServed = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED)?.intValue;
       this.buddyServedLimit = statsPacket.find(ECTagNames.EC_TAG_STATS_BUDDY_SERVED_LIMIT)?.intValue;
       this.kadDistribution = statsPacket.find(ECTagNames.EC_TAG_STATS_KAD_DISTRIBUTION)?.bytesValue;
+      const loggerTag = statsPacket.find(ECTagNames.EC_TAG_STATS_LOGGER_MESSAGE);
+      this.loggerMessages = loggerTag
+         ? loggerTag.children
+              .filter((child): child is ECStringTag => {
+                 const name: ECTagNames = child.name;
+                 return name === ECTagNames.EC_TAG_STRING && child instanceof ECStringTag;
+              })
+              .map((child) => child.value)
+         : [];
+      this.kadBuddyStats = parseKadBuddyStats(statsPacket.find(ECTagNames.EC_TAG_KAD_BUDDY));
       this.applyKadAndVersionStats(statsPacket);
    }
 

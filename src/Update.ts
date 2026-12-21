@@ -599,17 +599,24 @@ export class Update {
       if (!this.connection.remoteCapabilities.partialUpdate) {
          throw new Error("Daemon did not confirm EC_TAG_CAN_PARTIAL_UPDATE; Update.fetch() requires it.");
       }
-      const request = new ECPacket(ECOpcode.EC_OP_GET_UPDATE);
-      request.add(new ECUInt8Tag(ECTagNames.EC_TAG_DETAIL_LEVEL, ECDetailLevel.EC_DETAIL_INC_UPDATE));
-      const reply = await this.connection.request(request);
-      if (reply.opcode !== ECOpcode.EC_OP_SHARED_FILES) {
-         throw new Error(`Expected EC_OP_SHARED_FILES, received opcode 0x${reply.opcode.toString(16)}.`);
-      }
-      for (const tag of reply.tags) {
-         this.applyTopLevelTag(tag);
-      }
+      let more: boolean;
+      let pages = 0;
+      do {
+         const request = new ECPacket(ECOpcode.EC_OP_GET_UPDATE);
+         request.add(new ECUInt8Tag(ECTagNames.EC_TAG_DETAIL_LEVEL, ECDetailLevel.EC_DETAIL_INC_UPDATE));
+         const reply = await this.connection.request(request);
+         if (reply.opcode !== ECOpcode.EC_OP_SHARED_FILES) {
+            throw new Error(`Expected EC_OP_SHARED_FILES, received opcode 0x${reply.opcode.toString(16)}.`);
+         }
+         more = reply.has(ECTagNames.EC_TAG_UPDATE_MORE);
+         for (const tag of reply.tags) {
+            this.applyTopLevelTag(tag);
+         }
+         pages++;
+      } while (more);
       debug(
-         "fetch: %d shared file(s), %d download(s), %d client(s), %d server(s), %d friend(s)",
+         "fetch: %d page(s), %d shared file(s), %d download(s), %d client(s), %d server(s), %d friend(s)",
+         pages,
          this.sharedFilesByEcid.size,
          this.downloadsByEcid.size,
          this.clientsByEcid.size,

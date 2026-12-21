@@ -374,3 +374,82 @@ describe("Status.applyNotification", () => {
       assert.equal(status.applyNotification(new ec.ECPacket(ec.ECOpcode.EC_OP_STATS)), false);
    });
 });
+
+describe("Status.loggerMessages", () => {
+   it("decodes EC_TAG_STATS_LOGGER_MESSAGE children in order and resets to [] when absent on next poll", async () => {
+      const fake = createFakeConnection();
+      const status = new ec.Status(fake.connection);
+      assert.deepEqual(status.loggerMessages, []);
+
+      const statsWithLogs = statsReply();
+      statsWithLogs.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_STATS_LOGGER_MESSAGE, new Uint8Array(), [
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, " Connected to server"),
+            new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_DETAIL_LEVEL, 0),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "!LowID warning"),
+            new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, ".debug trace"),
+         ]),
+      );
+      fake.queueReply(statsWithLogs);
+      fake.queueReply(connStateReply(connStateTag({ bitmask: 0x01 })));
+      await status.fetch();
+
+      assert.deepEqual(status.loggerMessages, [" Connected to server", "!LowID warning", ".debug trace"]);
+
+      // A connState-only notification must not clobber the last stats poll's loggerMessages.
+      const notification = new ec.ECPacket(ec.ECOpcode.EC_OP_STATS);
+      notification.add(connStateTag({ bitmask: 0x05 }));
+      assert.equal(status.applyNotification(notification), true);
+      assert.deepEqual(status.loggerMessages, [" Connected to server", "!LowID warning", ".debug trace"]);
+
+      // Next stats poll with no EC_TAG_STATS_LOGGER_MESSAGE resets loggerMessages to [].
+      fake.queueReply(statsReply());
+      fake.queueReply(connStateReply(connStateTag({ bitmask: 0x05 })));
+      await status.fetch();
+
+      assert.deepEqual(status.loggerMessages, []);
+   });
+});
+
+describe("Status.kadBuddyStats", () => {
+   it("decodes EC_TAG_KAD_BUDDY serving, own, rendezvous, and direct NAT-T counters", async () => {
+      const fake = createFakeConnection();
+      const status = new ec.Status(fake.connection);
+
+      const stats = statsReply();
+      stats.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_KAD_BUDDY, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_PENDING, 2),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_SERVING_REQUESTS, 10n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_SERVING_CALLBACK_BYTES, 4096n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_SERVING_CALLBACK_REQUESTS_PEAK, 7n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_OWN_SEARCHES, 3n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_OWN_RENDEZVOUS_ACCEPTED, 4n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_FAILED, 1n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_OWN_NEEDED_SECONDS, 120n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_RECEIVED, 5n),
+            new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_CONNECTED, 2n),
+         ]),
+      );
+      fake.queueReply(stats);
+      fake.queueReply(connStateReply(connStateTag({ bitmask: 0x14 })));
+      await status.fetch();
+
+      assert.equal(status.kadBuddyStats?.pending, 2n);
+      assert.equal(status.kadBuddyStats?.serving.requests, 10n);
+      assert.equal(status.kadBuddyStats?.serving.callbackBytes, 4096n);
+      assert.equal(status.kadBuddyStats?.serving.callbackRequestsPeak, 7n);
+      assert.equal(status.kadBuddyStats?.own.searches, 3n);
+      assert.equal(status.kadBuddyStats?.own.rendezvous.accepted, 4n);
+      assert.equal(status.kadBuddyStats?.own.requestedRendezvous.failed, 1n);
+      assert.equal(status.kadBuddyStats?.own.neededSeconds, 120n);
+      assert.equal(status.kadBuddyStats?.nattDirect?.served.received, 5n);
+      assert.equal(status.kadBuddyStats?.nattDirect?.requested.connected, 2n);
+
+      // Absent EC_TAG_KAD_BUDDY resets kadBuddyStats to undefined.
+      fake.queueReply(statsReply());
+      fake.queueReply(connStateReply(connStateTag({ bitmask: 0x14 })));
+      await status.fetch();
+      assert.equal(status.kadBuddyStats, undefined);
+   });
+});

@@ -169,7 +169,7 @@ async function main() {
          await conn.authenticateWithHash(creds.passwordHash);
          const caps = conn.remoteCapabilities;
          const enc = conn.isEncrypted ? "AEAD encrypted" : "plaintext";
-         return `${enc}, multiSearch=${caps.multiSearch}, kadLookups=${caps.kadLookups}, deleteComplete=${caps.deleteComplete}`;
+         return `${enc}, multiSearch=${caps.multiSearch}, kadLookups=${caps.kadLookups}, deleteComplete=${caps.deleteComplete}, clientBan=${caps.clientBan}`;
       });
 
       if (!conn || results[0]?.status !== "PASS") {

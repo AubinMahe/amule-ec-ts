@@ -253,3 +253,61 @@ describe("Uploads.swapClientToAnotherFile", () => {
       await expectRejection(uploads.swapClientToAnotherFile(7n, hexHash("a")), /EC_OP_NOOP/);
    });
 });
+
+describe("Uploads.banClient / unbanClient", () => {
+   it("throws when remoteCapabilities.clientBan is false", async () => {
+      const fake = createFakeConnection();
+      const uploads = new ec.Uploads(fake.connection);
+
+      await expectRejection(uploads.banClient(42n), /EC_OP_CLIENT_BAN/);
+      await expectRejection(uploads.unbanClient(42n), /EC_OP_CLIENT_UNBAN/);
+      assert.equal(fake.sent.length, 0);
+   });
+
+   it("sends EC_OP_CLIENT_BAN with EC_TAG_CLIENT and succeeds on EC_OP_NOOP", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.clientBan = true;
+      const uploads = new ec.Uploads(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+
+      await uploads.banClient(42n);
+
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CLIENT_BAN);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CLIENT)?.intValue, 42n);
+   });
+
+   it("sends EC_OP_CLIENT_UNBAN with EC_TAG_CLIENT and succeeds on EC_OP_NOOP", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.clientBan = true;
+      const uploads = new ec.Uploads(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+
+      await uploads.unbanClient(42n);
+
+      assert.equal(fake.sent[0]?.opcode, ec.ECOpcode.EC_OP_CLIENT_UNBAN);
+      assert.equal(fake.sent[0]?.find(ec.ECTagNames.EC_TAG_CLIENT)?.intValue, 42n);
+   });
+
+   it("throws on EC_OP_FAILED with the daemon reason or a fallback message", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.clientBan = true;
+      const uploads = new ec.Uploads(fake.connection);
+
+      const failWithReason = new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED);
+      failWithReason.add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "Client not found."));
+      fake.queueReply(failWithReason);
+      await expectRejection(uploads.banClient(99n), /Client not found\./);
+
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED));
+      await expectRejection(uploads.unbanClient(99n), /Failed to unban client 99\./);
+   });
+
+   it("throws on any unexpected reply opcode", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.clientBan = true;
+      const uploads = new ec.Uploads(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_STATS));
+
+      await expectRejection(uploads.banClient(42n), /EC_OP_NOOP/);
+   });
+});

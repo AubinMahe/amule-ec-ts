@@ -24,6 +24,14 @@ export interface MessageFilterPrefs {
    showInLog: boolean;
    filterComments: boolean;
    commentKeywords: string;
+   /**
+    * Advanced chat spam filter - EC_TAG_MSGFILTER_ADVANCED (explicit bool).
+    */
+   advanced?: boolean;
+   /**
+    * Chat captcha filter - EC_TAG_MSGFILTER_CAPTCHA (explicit bool).
+    */
+   captcha?: boolean;
 }
 
 /**
@@ -159,6 +167,27 @@ export interface ConnectionsPrefs {
    proxy: ProxyPrefs;
    upnpEnabled: boolean;
    upnpTcpPort: number;
+   /**
+    * Open extra upload slots while upload rate stays below MaxUpload -
+    * EC_TAG_CONN_EXTRA_UPLOAD_SLOTS (presence-encoded, aMule #2902).
+    */
+   extraUploadSlots?: boolean;
+   /**
+    * Configured IP address family mode - EC_TAG_CONN_ADDRESS_FAMILIES (uint32).
+    */
+   addressFamilies?: number;
+   /**
+    * Legacy boolean IPv6 advertisement flag - EC_TAG_CONN_ADVERTISE_IPV6 (explicit bool).
+    */
+   advertiseIpv6?: boolean;
+   /**
+    * Authoritative IPv6 advertisement mode - EC_TAG_CONN_ADVERTISE_IPV6_MODE (uint32).
+    */
+   advertiseIpv6Mode?: number;
+   /**
+    * Preferred NAT-T rendezvous transport - EC_TAG_CONN_NATT_PREFERRED_TRANSPORT (uint8).
+    */
+   nattPreferredTransport?: number;
 }
 
 /**
@@ -205,6 +234,16 @@ export interface FilesPrefs {
    mediaMetadataEnabled: boolean;
    mediaMetadataFfprobePath: string;
    startNextFileAlpha: boolean;
+   /**
+    * Interval in days between shared-file re-verifications (0..3650) -
+    * EC_TAG_FILES_SHARED_REVERIFY_DAYS.
+    */
+   sharedReverifyDays?: number;
+   /**
+    * Read-only capability signal: whether the daemon can extract media metadata -
+    * EC_TAG_FILES_MEDIA_METADATA_AVAILABLE.
+    */
+   mediaMetadataAvailable?: boolean;
 }
 
 /**
@@ -233,6 +272,11 @@ export interface DirectoriesPrefs {
    followSymlinksInShares: boolean;
    excludeSharePatterns: string;
    excludeSharePatternsUseRegex: boolean;
+   /**
+    * Read-only list of host directory roots the daemon accepts for remote directory
+    * changes - EC_TAG_DIRECTORIES_ALLOWED_ROOTS. Never sent back on `setDirectories()`.
+    */
+   allowedRoots?: string[];
 }
 
 /**
@@ -307,27 +351,39 @@ export interface ServersPrefs {
    autoConnectStaticOnly: boolean;
    manualHighPriority: boolean;
    updateUrl: string;
+   /**
+    * Ordered list of server.met source URLs - EC_TAG_SERVERS_URL_LIST.
+    */
+   urlList?: string[];
+   /**
+    * Enable accelerated eD2k file publication - EC_TAG_SERVERS_ED2K_ACCELERATED_PUBLICATION
+    * (explicit bool).
+    */
+   ed2kAcceleratedPublication?: boolean;
 }
 
 /**
- * KADEMLIA section of the daemon preferences - EC_TAG_PREFS_KADEMLIA. The
- * smallest section in the protocol: a single URL
- * (https://github.com/amule-org/amule/blob/master/src/ECSpecialMuleTags.cpp#L481-L485).
+ * KADEMLIA section of the daemon preferences - EC_TAG_PREFS_KADEMLIA.
  */
 export interface KademliaPrefs {
    nodesUpdateUrl: string;
+   /**
+    * Enable Kademlia protocol v10 - EC_TAG_KADEMLIA_PROTOCOL10 (explicit bool).
+    */
+   protocol10?: boolean;
+   /**
+    * Require strict AICH publisher matching on Kad - EC_TAG_KADEMLIA_STRICT_AICH_PUBLISHERS
+    * (explicit bool).
+    */
+   strictAichPublishers?: boolean;
 }
 
 /**
  * GENERAL section of the daemon preferences - EC_TAG_PREFS_GENERAL.
  *
- * `versionCheckAvailable`/`upnpAvailable` are read-only capability
- * signals: `Apply()` only ever consults an incoming value for these
- * under `#ifdef CLIENT_GUI`
- * (https://github.com/amule-org/amule/blob/master/src/ECSpecialMuleTags.cpp#L578-L593) - i.e. it's
- * the remote GUI mirroring the daemon's own advertised capability
- * locally, not something a daemon build ever applies to itself.
- * `setGeneral()` doesn't transmit either back for that reason.
+ * `versionCheckAvailable`/`upnpAvailable`/`pcpAvailable`/`nattUtpAvailable`/
+ * `nattQuicAvailable` are read-only capability signals: `setGeneral()` never
+ * transmits them back.
  */
 export interface GeneralPrefs {
    userNick: string;
@@ -339,6 +395,9 @@ export interface GeneralPrefs {
    checkNewVersion: boolean;
    versionCheckAvailable: boolean;
    upnpAvailable: boolean;
+   pcpAvailable?: boolean;
+   nattUtpAvailable?: boolean;
+   nattQuicAvailable?: boolean;
 }
 
 /**
@@ -387,6 +446,27 @@ export interface AmuleApiAccountPrefs {
  *    stored guest password server-side - re-enabling later requires
  *    setting a new one.
  */
+/**
+ * External Connections (EC) listener state reported under REMOTECONTROLS
+ * (`EC_TAG_EXTERNALCONN_*`). All fields except `passwordHash` are read-only
+ * (reread only on daemon restart).
+ */
+export interface ExternalConnPrefs {
+   enabled: boolean;
+   address: string;
+   interfaceName: string;
+   port: number;
+   upnpEnabled: boolean;
+   requireEncryption: boolean;
+   passwordSet: boolean;
+   /**
+    * Write-only: 32-char hex MD4 digest (`EC_TAG_EXTERNALCONN_PASSWD`) sent on
+    * `setRemoteControls()` to rotate the EC password (requires a password-authenticated
+    * session). Never echoed back on `getRemoteControls()`.
+    */
+   passwordHash?: string;
+}
+
 export interface RemoteControlsPrefs {
    // webserver* fields are retired in aMule 3.3.0 (#2503) and kept for backward compatibility.
    webserverPort: number;
@@ -401,6 +481,7 @@ export interface RemoteControlsPrefs {
    amuleApiBindAddress: string;
    amuleApiAdmin: AmuleApiAccountPrefs;
    amuleApiGuest: AmuleApiAccountPrefs;
+   externalConn?: ExternalConnPrefs;
 }
 
 /**
@@ -530,6 +611,12 @@ export class Preferences {
          throw new Error("Daemon did not return the MESSAGEFILTER section.");
       }
       const has = (name: number): boolean => section.findChild(name) !== undefined;
+      const optBool = (name: number): boolean | undefined => {
+         const v = section.childInt(name);
+         return v === undefined ? undefined : v !== 0n;
+      };
+      const advanced = optBool(ECTagNames.EC_TAG_MSGFILTER_ADVANCED);
+      const captcha = optBool(ECTagNames.EC_TAG_MSGFILTER_CAPTCHA);
       const prefs: MessageFilterPrefs = {
          enabled: has(ECTagNames.EC_TAG_MSGFILTER_ENABLED),
          filterAll: has(ECTagNames.EC_TAG_MSGFILTER_ALL),
@@ -540,6 +627,8 @@ export class Preferences {
          showInLog: has(ECTagNames.EC_TAG_MSGFILTER_SHOW_IN_LOG),
          filterComments: has(ECTagNames.EC_TAG_MSGFILTER_FILTER_COMMENTS),
          commentKeywords: section.childString(ECTagNames.EC_TAG_MSGFILTER_COMMENT_KEYWORDS) ?? "",
+         ...(advanced !== undefined ? { advanced } : {}),
+         ...(captcha !== undefined ? { captcha } : {}),
       };
       debug("getMessageFilter: %o", prefs);
       return prefs;
@@ -560,6 +649,8 @@ export class Preferences {
          ...flag(ECTagNames.EC_TAG_MSGFILTER_SHOW_IN_LOG, prefs.showInLog),
          ...flag(ECTagNames.EC_TAG_MSGFILTER_FILTER_COMMENTS, prefs.filterComments),
          new ECStringTag(ECTagNames.EC_TAG_MSGFILTER_COMMENT_KEYWORDS, prefs.commentKeywords),
+         ...(prefs.advanced !== undefined ? [new ECUInt8Tag(ECTagNames.EC_TAG_MSGFILTER_ADVANCED, prefs.advanced ? 1 : 0)] : []),
+         ...(prefs.captcha !== undefined ? [new ECUInt8Tag(ECTagNames.EC_TAG_MSGFILTER_CAPTCHA, prefs.captcha ? 1 : 0)] : []),
       ]);
       await this.applySection(section);
       debug("setMessageFilter: applied");
@@ -604,6 +695,19 @@ export class Preferences {
          },
          upnpEnabled: num(ECTagNames.EC_TAG_CONN_UPNP_ENABLED) !== 0,
          upnpTcpPort: num(ECTagNames.EC_TAG_CONN_UPNP_TCP_PORT),
+         ...(has(ECTagNames.EC_TAG_CONN_EXTRA_UPLOAD_SLOTS) ? { extraUploadSlots: true } : {}),
+         ...(section.childInt(ECTagNames.EC_TAG_CONN_ADDRESS_FAMILIES) !== undefined
+            ? { addressFamilies: num(ECTagNames.EC_TAG_CONN_ADDRESS_FAMILIES) }
+            : {}),
+         ...(section.childInt(ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6) !== undefined
+            ? { advertiseIpv6: num(ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6) !== 0 }
+            : {}),
+         ...(section.childInt(ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6_MODE) !== undefined
+            ? { advertiseIpv6Mode: num(ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6_MODE) }
+            : {}),
+         ...(section.childInt(ECTagNames.EC_TAG_CONN_NATT_PREFERRED_TRANSPORT) !== undefined
+            ? { nattPreferredTransport: num(ECTagNames.EC_TAG_CONN_NATT_PREFERRED_TRANSPORT) }
+            : {}),
       };
       debug("getConnections: %o", prefs);
       return prefs;
@@ -625,6 +729,7 @@ export class Preferences {
          new ECUInt32Tag(ECTagNames.EC_TAG_CONN_MAX_UL, prefs.maxUpload),
          new ECUInt32Tag(ECTagNames.EC_TAG_CONN_MAX_DL, prefs.maxDownload),
          new ECUInt32Tag(ECTagNames.EC_TAG_CONN_SLOT_ALLOCATION, prefs.slotAllocation),
+         ...flag(ECTagNames.EC_TAG_CONN_EXTRA_UPLOAD_SLOTS, Boolean(prefs.extraUploadSlots)),
          new ECUInt16Tag(ECTagNames.EC_TAG_CONN_TCP_PORT, prefs.tcpPort),
          new ECUInt16Tag(ECTagNames.EC_TAG_CONN_UDP_PORT, prefs.udpPort),
          ...flag(ECTagNames.EC_TAG_CONN_UDP_DISABLE, prefs.udpDisabled),
@@ -645,6 +750,18 @@ export class Preferences {
          new ECStringTag(ECTagNames.EC_TAG_PROXY_PASSWORD, prefs.proxy.password),
          new ECUInt8Tag(ECTagNames.EC_TAG_CONN_UPNP_ENABLED, prefs.upnpEnabled ? 1 : 0),
          new ECUInt16Tag(ECTagNames.EC_TAG_CONN_UPNP_TCP_PORT, prefs.upnpTcpPort),
+         ...(prefs.addressFamilies !== undefined
+            ? [new ECUInt32Tag(ECTagNames.EC_TAG_CONN_ADDRESS_FAMILIES, prefs.addressFamilies)]
+            : []),
+         ...(prefs.advertiseIpv6 !== undefined
+            ? [new ECUInt8Tag(ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6, prefs.advertiseIpv6 ? 1 : 0)]
+            : []),
+         ...(prefs.advertiseIpv6Mode !== undefined
+            ? [new ECUInt32Tag(ECTagNames.EC_TAG_CONN_ADVERTISE_IPV6_MODE, prefs.advertiseIpv6Mode)]
+            : []),
+         ...(prefs.nattPreferredTransport !== undefined
+            ? [new ECUInt8Tag(ECTagNames.EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, prefs.nattPreferredTransport)]
+            : []),
       ]);
       await this.applySection(section);
       debug("setConnections: applied");
@@ -679,6 +796,12 @@ export class Preferences {
          mediaMetadataEnabled: has(ECTagNames.EC_TAG_FILES_MEDIA_METADATA_ENABLED),
          mediaMetadataFfprobePath: section.childString(ECTagNames.EC_TAG_FILES_MEDIA_FFPROBE_PATH) ?? "",
          startNextFileAlpha: has(ECTagNames.EC_TAG_FILES_START_NEXT_ALPHA),
+         ...(section.childInt(ECTagNames.EC_TAG_FILES_SHARED_REVERIFY_DAYS) !== undefined
+            ? { sharedReverifyDays: Number(section.childInt(ECTagNames.EC_TAG_FILES_SHARED_REVERIFY_DAYS)) }
+            : {}),
+         ...(section.childInt(ECTagNames.EC_TAG_FILES_MEDIA_METADATA_AVAILABLE) !== undefined
+            ? { mediaMetadataAvailable: section.childInt(ECTagNames.EC_TAG_FILES_MEDIA_METADATA_AVAILABLE) !== 0n }
+            : {}),
       };
       debug("getFiles: %o", prefs);
       return prefs;
@@ -704,6 +827,9 @@ export class Preferences {
          ...flag(ECTagNames.EC_TAG_FILES_MMAP_ENABLED, prefs.mmapEnabled),
          ...flag(ECTagNames.EC_TAG_FILES_CHECK_FREE_SPACE, prefs.checkFreeSpace),
          new ECUInt32Tag(ECTagNames.EC_TAG_FILES_MIN_FREE_SPACE, prefs.minFreeDiskSpaceMb),
+         ...(prefs.sharedReverifyDays !== undefined
+            ? [new ECUInt32Tag(ECTagNames.EC_TAG_FILES_SHARED_REVERIFY_DAYS, prefs.sharedReverifyDays)]
+            : []),
          ...flag(ECTagNames.EC_TAG_FILES_CREATE_NORMAL, prefs.createFilesNormal),
          ...flag(ECTagNames.EC_TAG_FILES_MEDIA_METADATA_ENABLED, prefs.mediaMetadataEnabled),
          new ECStringTag(ECTagNames.EC_TAG_FILES_MEDIA_FFPROBE_PATH, prefs.mediaMetadataFfprobePath),
@@ -722,6 +848,7 @@ export class Preferences {
          throw new Error("Daemon did not return the DIRECTORIES section.");
       }
       const sharedTag = section.findChild(ECTagNames.EC_TAG_DIRECTORIES_SHARED);
+      const allowedRootsTag = section.findChild(ECTagNames.EC_TAG_DIRECTORIES_ALLOWED_ROOTS);
       const prefs: DirectoriesPrefs = {
          incomingDir: section.childString(ECTagNames.EC_TAG_DIRECTORIES_INCOMING) ?? "",
          tempDir: section.childString(ECTagNames.EC_TAG_DIRECTORIES_TEMP) ?? "",
@@ -731,6 +858,13 @@ export class Preferences {
          followSymlinksInShares: section.findChild(ECTagNames.EC_TAG_DIRECTORIES_FOLLOW_SYMLINKS) !== undefined,
          excludeSharePatterns: section.childString(ECTagNames.EC_TAG_DIRECTORIES_EXCLUDE_PATTERNS) ?? "",
          excludeSharePatternsUseRegex: Number(section.childInt(ECTagNames.EC_TAG_DIRECTORIES_EXCLUDE_REGEX) ?? 0n) !== 0,
+         ...(allowedRootsTag
+            ? {
+                 allowedRoots: allowedRootsTag.children
+                    .filter((child): child is ECStringTag => child instanceof ECStringTag)
+                    .map((child) => child.value),
+              }
+            : {}),
       };
       debug("getDirectories: %o", prefs);
       return prefs;
@@ -852,6 +986,8 @@ export class Preferences {
          throw new Error("Daemon did not return the SERVERS section.");
       }
       const has = (name: number): boolean => section.findChild(name) !== undefined;
+      const urlListTag = section.findChild(ECTagNames.EC_TAG_SERVERS_URL_LIST);
+      const ed2kAccel = section.childInt(ECTagNames.EC_TAG_SERVERS_ED2K_ACCELERATED_PUBLICATION);
       const prefs: ServersPrefs = {
          removeDeadServers: has(ECTagNames.EC_TAG_SERVERS_REMOVE_DEAD),
          deadServerRetries: Number(section.childInt(ECTagNames.EC_TAG_SERVERS_DEAD_SERVER_RETRIES) ?? 0n),
@@ -864,6 +1000,14 @@ export class Preferences {
          autoConnectStaticOnly: has(ECTagNames.EC_TAG_SERVERS_AUTOCONN_STATIC_ONLY),
          manualHighPriority: has(ECTagNames.EC_TAG_SERVERS_MANUAL_HIGH_PRIO),
          updateUrl: section.childString(ECTagNames.EC_TAG_SERVERS_UPDATE_URL) ?? "",
+         ...(urlListTag
+            ? {
+                 urlList: urlListTag.children
+                    .filter((child): child is ECStringTag => child instanceof ECStringTag)
+                    .map((child) => child.value),
+              }
+            : {}),
+         ...(ed2kAccel !== undefined ? { ed2kAcceleratedPublication: ed2kAccel !== 0n } : {}),
       };
       debug("getServers: %o", prefs);
       return prefs;
@@ -874,11 +1018,25 @@ export class Preferences {
     */
    public async setServers(prefs: ServersPrefs): Promise<void> {
       assertEmptyOrHttpUrl(prefs.updateUrl);
+      if (prefs.urlList !== undefined) {
+         for (const url of prefs.urlList) {
+            assertEmptyOrHttpUrl(url);
+         }
+      }
       const flag = (name: number, value: boolean): ECTag[] => (value ? [new ECCustomTag(name, new Uint8Array())] : []);
       const section = new ECCustomTag(ECTagNames.EC_TAG_PREFS_SERVERS, new Uint8Array(), [
          ...flag(ECTagNames.EC_TAG_SERVERS_REMOVE_DEAD, prefs.removeDeadServers),
          new ECUInt16Tag(ECTagNames.EC_TAG_SERVERS_DEAD_SERVER_RETRIES, prefs.deadServerRetries),
          ...flag(ECTagNames.EC_TAG_SERVERS_AUTO_UPDATE, prefs.autoUpdateServerList),
+         ...(prefs.urlList !== undefined
+            ? [
+                 new ECCustomTag(
+                    ECTagNames.EC_TAG_SERVERS_URL_LIST,
+                    new Uint8Array(),
+                    prefs.urlList.map((url) => new ECStringTag(ECTagNames.EC_TAG_STRING, url)),
+                 ),
+              ]
+            : []),
          ...flag(ECTagNames.EC_TAG_SERVERS_ADD_FROM_SERVER, prefs.addServersFromServer),
          ...flag(ECTagNames.EC_TAG_SERVERS_ADD_FROM_CLIENT, prefs.addServersFromClient),
          ...flag(ECTagNames.EC_TAG_SERVERS_USE_SCORE_SYSTEM, prefs.useScoreSystem),
@@ -887,6 +1045,9 @@ export class Preferences {
          ...flag(ECTagNames.EC_TAG_SERVERS_AUTOCONN_STATIC_ONLY, prefs.autoConnectStaticOnly),
          ...flag(ECTagNames.EC_TAG_SERVERS_MANUAL_HIGH_PRIO, prefs.manualHighPriority),
          new ECStringTag(ECTagNames.EC_TAG_SERVERS_UPDATE_URL, prefs.updateUrl),
+         ...(prefs.ed2kAcceleratedPublication !== undefined
+            ? [new ECUInt8Tag(ECTagNames.EC_TAG_SERVERS_ED2K_ACCELERATED_PUBLICATION, prefs.ed2kAcceleratedPublication ? 1 : 0)]
+            : []),
       ]);
       await this.applySection(section);
       debug("setServers: applied");
@@ -900,8 +1061,12 @@ export class Preferences {
       if (!section) {
          throw new Error("Daemon did not return the KADEMLIA section.");
       }
+      const protocol10 = section.childInt(ECTagNames.EC_TAG_KADEMLIA_PROTOCOL10);
+      const strictAichPublishers = section.childInt(ECTagNames.EC_TAG_KADEMLIA_STRICT_AICH_PUBLISHERS);
       const prefs: KademliaPrefs = {
          nodesUpdateUrl: section.childString(ECTagNames.EC_TAG_KADEMLIA_UPDATE_URL) ?? "",
+         ...(protocol10 !== undefined ? { protocol10: protocol10 !== 0n } : {}),
+         ...(strictAichPublishers !== undefined ? { strictAichPublishers: strictAichPublishers !== 0n } : {}),
       };
       debug("getKademlia: %o", prefs);
       return prefs;
@@ -914,6 +1079,12 @@ export class Preferences {
       assertEmptyOrHttpUrl(prefs.nodesUpdateUrl);
       const section = new ECCustomTag(ECTagNames.EC_TAG_PREFS_KADEMLIA, new Uint8Array(), [
          new ECStringTag(ECTagNames.EC_TAG_KADEMLIA_UPDATE_URL, prefs.nodesUpdateUrl),
+         ...(prefs.protocol10 !== undefined
+            ? [new ECUInt8Tag(ECTagNames.EC_TAG_KADEMLIA_PROTOCOL10, prefs.protocol10 ? 1 : 0)]
+            : []),
+         ...(prefs.strictAichPublishers !== undefined
+            ? [new ECUInt8Tag(ECTagNames.EC_TAG_KADEMLIA_STRICT_AICH_PUBLISHERS, prefs.strictAichPublishers ? 1 : 0)]
+            : []),
       ]);
       await this.applySection(section);
       debug("setKademlia: applied");
@@ -935,6 +1106,15 @@ export class Preferences {
          checkNewVersion: Number(section.childInt(ECTagNames.EC_TAG_GENERAL_CHECK_NEW_VERSION) ?? 0n) !== 0,
          versionCheckAvailable: Number(section.childInt(ECTagNames.EC_TAG_GENERAL_VERSION_CHECK_AVAILABLE) ?? 0n) !== 0,
          upnpAvailable: Number(section.childInt(ECTagNames.EC_TAG_GENERAL_UPNP_AVAILABLE) ?? 0n) !== 0,
+         ...(section.childInt(ECTagNames.EC_TAG_GENERAL_PCP_AVAILABLE) !== undefined
+            ? { pcpAvailable: section.childInt(ECTagNames.EC_TAG_GENERAL_PCP_AVAILABLE) !== 0n }
+            : {}),
+         ...(section.childInt(ECTagNames.EC_TAG_GENERAL_NATT_UTP_AVAILABLE) !== undefined
+            ? { nattUtpAvailable: section.childInt(ECTagNames.EC_TAG_GENERAL_NATT_UTP_AVAILABLE) !== 0n }
+            : {}),
+         ...(section.childInt(ECTagNames.EC_TAG_GENERAL_NATT_QUIC_AVAILABLE) !== undefined
+            ? { nattQuicAvailable: section.childInt(ECTagNames.EC_TAG_GENERAL_NATT_QUIC_AVAILABLE) !== 0n }
+            : {}),
       };
       debug("getGeneral: %o", prefs);
       return prefs;
@@ -993,6 +1173,21 @@ export class Preferences {
             enabled: amuleApiGuestTag !== undefined,
             passwordHash: hashOf(amuleApiGuestTag),
          },
+         ...(section.findChild(ECTagNames.EC_TAG_EXTERNALCONN_ENABLED) !== undefined ||
+         section.findChild(ECTagNames.EC_TAG_EXTERNALCONN_PORT) !== undefined ||
+         section.findChild(ECTagNames.EC_TAG_EXTERNALCONN_PASSWD_SET) !== undefined
+            ? {
+                 externalConn: {
+                    enabled: Number(section.childInt(ECTagNames.EC_TAG_EXTERNALCONN_ENABLED) ?? 0n) !== 0,
+                    address: section.childString(ECTagNames.EC_TAG_EXTERNALCONN_ADDRESS) ?? "",
+                    interfaceName: section.childString(ECTagNames.EC_TAG_EXTERNALCONN_INTERFACE) ?? "",
+                    port: Number(section.childInt(ECTagNames.EC_TAG_EXTERNALCONN_PORT) ?? 0n),
+                    upnpEnabled: Number(section.childInt(ECTagNames.EC_TAG_EXTERNALCONN_UPNP) ?? 0n) !== 0,
+                    requireEncryption: Number(section.childInt(ECTagNames.EC_TAG_EXTERNALCONN_REQUIRE_ENCRYPTION) ?? 0n) !== 0,
+                    passwordSet: Number(section.childInt(ECTagNames.EC_TAG_EXTERNALCONN_PASSWD_SET) ?? 0n) !== 0,
+                 },
+              }
+            : {}),
       };
       debug("getRemoteControls: %o", prefs);
       return prefs;
@@ -1027,6 +1222,14 @@ export class Preferences {
          new ECStringTag(ECTagNames.EC_TAG_AMULEAPI_BIND, prefs.amuleApiBindAddress),
          ...account(ECTagNames.EC_TAG_AMULEAPI_PASSWD, prefs.amuleApiAdmin),
          ...account(ECTagNames.EC_TAG_AMULEAPI_GUEST_PASSWD, prefs.amuleApiGuest),
+         ...(prefs.externalConn?.passwordHash
+            ? [
+                 new ECHash16Tag(
+                    ECTagNames.EC_TAG_EXTERNALCONN_PASSWD,
+                    new Uint8Array(Buffer.from(prefs.externalConn.passwordHash, "hex")),
+                 ),
+              ]
+            : []),
       ]);
       await this.applySection(section);
       debug("setRemoteControls: applied");
