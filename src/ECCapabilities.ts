@@ -84,4 +84,9 @@ export class ECCapabilities {
     * EC_OP_KNOWNFILE_DELETE - advertised via EC_TAG_CAN_DELETE_COMPLETE on AUTH_OK.
     */
    public deleteComplete = false;
+   /**
+    * Whether the daemon supports banning/unbanning clients for uploads via EC_OP_CLIENT_BAN
+    * and EC_OP_CLIENT_UNBAN - advertised unconditionally via EC_TAG_CAN_CLIENT_BAN on AUTH_OK.
+    */
+   public clientBan = false;
 }

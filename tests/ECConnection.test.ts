@@ -447,6 +447,7 @@ describe("ECConnection modern SRP-6a and AEAD encryption", () => {
          new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_SALT)
             .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SRP_B, serverB))
             .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SRP_SALT, salt))
+            .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SRP_PROFILE, ec.SRP_PROFILE_BYTES))
             .add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_AEAD_CIPHER, ec.ECAEADCipherId.AES_128_GCM))
             .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_AEAD_SERVER_NONCE, serverNonce))
             .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_AEAD_SERVER_PUBKEY, serverKeys.rawPublicKey)),
@@ -468,6 +469,25 @@ describe("ECConnection modern SRP-6a and AEAD encryption", () => {
       peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_OK).add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SRP_M2, bogusM2)));
 
       await expectRejection(authPromise, /Server SRP-6a verification proof failed \(M2 mismatch\)/);
+   });
+
+   it("rejects EC_OP_AUTH_SALT with an unsupported EC_TAG_SRP_PROFILE", async () => {
+      const { connection, peer } = await connectPeer(server);
+
+      const authPromise = connection.authenticateWithHash(PASSWORD_HASH);
+      await peer.readPacket(); // AUTH_REQ
+
+      peer.writePacket(
+         new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_SALT)
+            .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SRP_B, Buffer.alloc(384, 1)))
+            .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SRP_SALT, Buffer.alloc(16, 2)))
+            .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SRP_PROFILE, Buffer.from([2, 15, 8, 1])))
+            .add(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_AEAD_CIPHER, ec.ECAEADCipherId.AES_128_GCM))
+            .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_AEAD_SERVER_NONCE, Buffer.alloc(32, 3)))
+            .add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_AEAD_SERVER_PUBKEY, Buffer.alloc(32, 4))),
+      );
+
+      await expectRejection(authPromise, /Unsupported SRP profile/);
    });
 });
 

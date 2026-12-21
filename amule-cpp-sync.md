@@ -42,6 +42,27 @@ three real gaps: `EC_TAG_KNOWNFILE_COMMENT`/`_RATING`, `EC_TAG_FRIEND_FRIENDSLOT
 comment was incorrect (confirmed live: setting a shared file's comment/rating via `SharedFiles.setComment()`, then reading the raw
 `EC_OP_GET_SHARED_FILES` reply, shows both tags present with the value just set) and has been corrected.
 
+## 2026-12-21
+
+Local C++ checkout pulled and rebuilt (`16a658a40`, 55 commits ahead of the 2026-12-16 baseline `109fe1b4b`). Automated diff via
+`scripts/amule-cpp-sync.mjs`:
+
+- **2 new opcodes** (`EC_OP_CLIENT_BAN` `0x6b`, `EC_OP_CLIENT_UNBAN` `0x6c`) and **1 capability tag** (`EC_TAG_CAN_CLIENT_BAN`
+  `0x0039`, aMule `#2901`) implemented: exposed `remoteCapabilities.clientBan`, added `Uploads.banClient()`/`unbanClient()` with
+  unit tests, and verified `clientBan=true` live.
+- **Read-only mode & live smoke test (`13/13` via `npm run smoke-test:ro`)**: added `EC_OP_GET_KAD_LOOKUPS` to
+  `ECConnection.READ_ONLY_OPCODES` and reported `clientBan` in `scripts/smoke-test.mjs`.
+- **Sync tooling (`scripts/amule-cpp-sync.mjs`)**: refined auth/framing heuristics so doc/comment mentions of `EC_OP_AUTH_OK` and
+  `EC_OP_FAILED` inside new opcode handlers are no longer misclassified as breaking auth changes, and added explicit per-commit
+  reasons to the `git pull` safety verdict.
+- **Implemented & enum parity (0 missing tags)**: paged initial `EC_OP_GET_UPDATE` (`EC_TAG_CAN_PAGED_UPDATE` `0x003A`,
+  `EC_TAG_UPDATE_MORE` `0x003B`, `#2927`), `EC_TAG_CONN_EXTRA_UPLOAD_SLOTS` (`0x131E`, `#2902`), all 24 remaining `Preferences.ts`
+  tags (General/Connections/MessageFilter/RemoteControls/Servers/Files/Directories/Kademlia), all 72 Kad Buddy diagnostic counters
+  (`EC_TAG_KAD_BUDDY*`, `0x2200`–`0x225A`) via `Status.kadBuddyStats`, and `EC_TAG_SRP_PROFILE` (`0x002F`) validation in
+  `ECConnection.performSRPHandshake()`.
+- **Intentionally unused (recorded in `CHOICES.md`)**: `EC_TAG_CAN_CHAT` (`0x0016`, superseded by `EC_TAG_CAN_CHAT_SESSIONS`) and
+  `EC_TAG_SEARCH_REF` (`0x070F`, unnecessary in an `async`/`await` FIFO client).
+
 ## 2026-12-16
 
 Local C++ checkout pulled and rebuilt (`109fe1b4b`, 357 commits ahead of the 2026-11-17 baseline `0beaff37c`). Automated diff via

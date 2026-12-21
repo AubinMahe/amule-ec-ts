@@ -7,6 +7,36 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
+## [4.6.0] - 2026-12-21
+
+### Added
+
+- Client upload ban/unban (`EC_OP_CLIENT_BAN` `0x6b`, `EC_OP_CLIENT_UNBAN` `0x6c`, `EC_TAG_CAN_CLIENT_BAN` `0x0039`, aMule #2901):
+  exposed `ECCapabilities.clientBan` on `EC_OP_AUTH_OK`, added `Uploads.banClient()` and `Uploads.unbanClient()` with unit tests,
+  and surfaced `clientBan` in `scripts/smoke-test.mjs`.
+- `Status.loggerMessages`: decoded the incremental log channel (`EC_TAG_STATS_LOGGER_MESSAGE` `0x020d` and its `EC_TAG_STRING`
+  children) piggybacked on `EC_OP_STATS` replies during `Status.fetch()`.
+- `Search`: decoded browse ("View Files") source fields (`clientId`, `clientPort`, `directory` from `EC_TAG_SEARCHFILE_CLIENT_ID`/
+  `_CLIENT_PORT`/`_DIRECTORY`) on `SearchResult`, and exported `ECBrowseStatus` decoded into `ECSearchProgress.browseStatus`
+  (`EC_TAG_SEARCH_BROWSE_STATUS`) on `SearchSession.progress()`.
+- Paged initial `Update.fetch()` (`EC_TAG_CAN_PAGED_UPDATE` `0x003a`, `EC_TAG_UPDATE_MORE` `0x003b`, aMule #2927): announced
+  `EC_TAG_CAN_PAGED_UPDATE` on `EC_OP_AUTH_REQ` and looped `Update.fetch()` across all pages while `EC_TAG_UPDATE_MORE` is present.
+- `Preferences`: added `extraUploadSlots` (`EC_TAG_CONN_EXTRA_UPLOAD_SLOTS`, #2902) plus the 24 remaining upstream preference tags
+  across `GeneralPrefs` (PCP/NAT-T capabilities), `ConnectionsPrefs` (IPv6/NAT-T), `MessageFilterPrefs` (`advanced`/`captcha`),
+  `RemoteControlsPrefs.externalConn` (`EC_TAG_EXTERNALCONN_*`), `ServersPrefs` (`urlList`, `ed2kAcceleratedPublication`),
+  `FilesPrefs` (`sharedReverifyDays`, `mediaMetadataAvailable`), `DirectoriesPrefs` (`allowedRoots`), and `KademliaPrefs`
+  (`protocol10`, `strictAichPublishers`).
+- `Status.kadBuddyStats` (`KadBuddyStats.ts`): decoded all 72 Kad Buddy and NAT-T rendezvous diagnostic counters
+  (`EC_TAG_KAD_BUDDY*`, `0x2200`–`0x225a`) emitted on `EC_OP_STATS`.
+
+### Fixed
+
+- `ECConnection`: validated `EC_TAG_SRP_PROFILE` (`0x002f`) against `SRP_PROFILE_BYTES` in `performSRPHandshake()`, rejecting
+  unsupported SRP profiles cleanly (matching `RemoteConnect.cpp`).
+- `ECConnection.READ_ONLY_OPCODES`: included `EC_OP_GET_KAD_LOOKUPS` (`0x69`) so `Kad.getLookups()` works on read-only connections.
+- Tooling (`scripts/amule-cpp-sync.mjs`): refined auth/framing and `EC_OP_FAILED` heuristics to eliminate false-positive breaking
+  verdicts on additive capability/opcode commits, and printed explicit per-commit reasons in the sync report and verdict.
+
 ## [4.5.0] - 2026-12-18
 
 ### Added
