@@ -23,7 +23,7 @@
       "eslint-plugin-jsdoc"                   : "^65.8.3",
       "eslint-plugin-sonarjs"                 : "^4.0.3",
       "globals"                               : "^17.15.0",
-      "markdownlint-cli2"                     : "^0.24.1",
+      "markdownlint-cli2"                     : "^0.25.0",
       "monocart-coverage-reports"             : "^3.2.1",
       "prettier"                              : "^3.9.6",
       "prettier-plugin-compact-markdown-table": "^0.1.0",
