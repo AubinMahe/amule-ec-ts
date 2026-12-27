@@ -4,19 +4,29 @@
 [![codecov](https://codecov.io/gh/AubinMahe/amule-ec-ts/graph/badge.svg)](https://codecov.io/gh/AubinMahe/amule-ec-ts)
 [![npm](https://img.shields.io/npm/v/amule-ec.svg)](https://www.npmjs.com/package/amule-ec)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.txt)
-[![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](package.json)
+[![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](package.json)
+[![Bun](https://img.shields.io/badge/bun-%3E%3D1.5-brightgreen)](package.json)
 
 A from-scratch TypeScript client for [aMule](https://github.com/amule-org/amule)'s binary "External Connections" (EC) protocol - the
 protocol `amuled` exposes for remote control (the same one `amulecmd`, `amuleweb` and the aMule GUI use).
 
-Zero runtime dependencies - only Node built-ins (`node:net`, `node:crypto`, `node:zlib`, `node:events`, `node:util`,
-`node:timers/promises`).
+Zero runtime dependencies - only standard `node:*` built-ins (`node:net`, `node:crypto`, `node:zlib`, `node:events`, `node:util`,
+`node:timers/promises`, `node:fs`, `node:path`). Tested on both Node.js (`>=22`) and Bun (`>=1.5`), including standalone binary
+builds via `bun build --compile`.
 
 ## Status
 
 All 88 EC opcodes are wrapped. See [CHANGELOG.md](CHANGELOG.md) for release history and [TODO.md](TODO.md) for open items.
 
 ## Usage
+
+Install with npm or Bun:
+
+```bash
+npm install amule-ec
+# or
+bun add amule-ec
+```
 
 ```ts
 import * as ec from "amule-ec";
@@ -42,17 +52,18 @@ Everything else (wire framing, opcode dispatch, per-request results) is silent b
 
 ```bash
 NODE_DEBUG=amule-ec:downloads node app.js   # trace only Downloads
-NODE_DEBUG=amule-ec:*         node app.js   # trace everything
+NODE_DEBUG=amule-ec:*         node app.js   # trace everything (also works with bun)
 ```
 
 ## Development
 
 ```bash
 npm install
-npm run lint                     # tsc --noEmit + eslint
-npm run build                    # emits dist/ (JS + .d.ts)
-npm run test          # mocha
-npm run test:coverage # mocha + v8 coverage report
+npm run lint          # tsc + prettier + eslint + markdownlint
+npm run build         # emits dist/ (JS + .d.ts)
+npm run test          # node --test
+npm run test:coverage # node --test + v8 coverage report
+bun run test:bun      # same compiled test suite under Bun
 
 # Interactive REPL against a real local amuled (reads ~/.aMule/amule.conf directly -
 # the library itself never touches the filesystem, see ECEngine's doc)

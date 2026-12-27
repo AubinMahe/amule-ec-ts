@@ -203,6 +203,20 @@ HKDF-SHA256, AES-128-GCM or ChaCha20-Poly1305 with 64-bit nonces).
   back to legacy MD5 challenge-response if connecting to an older `amuled` (< 3.3.0) that only offers `EC_TAG_PASSWD_SALT`. Users
   wishing to enforce strict encryption can pass `requireEncryption: true`.
 
+## Bun compatibility via standard `node:*` APIs
+
+`amule-ec-ts` supports Bun (`>=1.5`) using the exact same published `dist/` ESM artifact and standard `node:*` built-in modules as
+Node.js - with no `Bun.*`-specific code paths and no separate `"bun": "./src/index.ts"` export condition.
+
+- **Single artifact, zero divergence**: the protocol is I/O-bound (TCP to `amuled`), so wrapping `Bun.connect` or `Bun.deflateSync`
+  would add maintenance cost for negligible gain. Shipping only compiled `dist/` also avoids exposing TypeScript `const enum`
+  declarations to transpile-only loaders.
+- **Capability-based AEAD cipher negotiation**: `EC_TAG_CAN_AEAD` is built dynamically from `crypto.getCiphers()` via
+  `getSupportedAEADCiphers()` (`src/ECAEADCipher.ts`), mirroring aMule's own C++ client (`ECCrypt::SupportedCiphers()`). In aMule's
+  EC protocol (`docs/EC_Protocol.md`), `AES-128-GCM` is mandatory and `ChaCha20-Poly1305` is optional. Querying runtime cipher
+  support keeps Node's behavior unchanged (`[AES-128-GCM, ChaCha20-Poly1305]`) while ensuring Bun 1.5 - whose `node:crypto` does not
+  yet expose `chacha20-poly1305` - advertises `[AES-128-GCM]` only and never negotiates a cipher it cannot seal.
+
 ## Comparison with amule-ec-node
 
 [amule-ec-node](https://github.com/got3nks/amule-ec-node) (formerly `vetler/amule-ec-node`) is another independent JavaScript client

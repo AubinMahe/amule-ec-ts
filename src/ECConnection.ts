@@ -14,12 +14,13 @@ import { TransmissionHeader } from "./Transmission.js";
 import { ECUInt16Tag, ECUInt64Tag, ECStringTag, ECHash16Tag, ECCustomTag, ECTagDecoder } from "./ECTags.js";
 import { assertLoopbackOrAllowed } from "./ECValidation.js";
 import {
-   ECAEADCipherId,
    ECAEADSession,
    generateX25519KeyPair,
    computeX25519SharedSecret,
    buildAEADTranscript,
+   getSupportedAEADCiphers,
 } from "./ECAEADCipher.js";
+import type { ECAEADCipherId } from "./ECAEADCipher.js";
 import { ECSRPClient, SRP_PROFILE_BYTES } from "./ECSRP.js";
 import type { ECAuthFailReason } from "./ECAuthFailReason.js";
 
@@ -594,7 +595,7 @@ export class ECConnection extends events.EventEmitter {
       const srpClient = new ECSRPClient();
       const clientKeys = generateX25519KeyPair();
       const clientNonce = crypto.randomBytes(32);
-      const offeredCiphers = Buffer.from([ECAEADCipherId.AES_128_GCM, ECAEADCipherId.CHACHA20_POLY1305]);
+      const offeredCiphers = Buffer.from(getSupportedAEADCiphers());
 
       authRequest.add(new ECCustomTag(ECTagNames.EC_TAG_CAN_AEAD, offeredCiphers));
       authRequest.add(new ECCustomTag(ECTagNames.EC_TAG_AEAD_CLIENT_NONCE, clientNonce));
@@ -674,7 +675,7 @@ export class ECConnection extends events.EventEmitter {
       }
 
       const rawCipherId = Number(cipherTag?.intValue ?? cipherTag?.bytesValue?.[0]);
-      if (rawCipherId !== 1 && rawCipherId !== 2) {
+      if ((rawCipherId !== 1 && rawCipherId !== 2) || !offeredCiphers.includes(rawCipherId)) {
          throw new Error(`Unsupported cipher negotiated by server: ${rawCipherId}`);
       }
       const selectedCipherId: ECAEADCipherId = rawCipherId;
