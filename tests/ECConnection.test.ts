@@ -378,26 +378,43 @@ describe("ECConnection modern SRP-6a and AEAD encryption", () => {
       assert.equal(reply.opcode, ec.ECOpcode.EC_OP_NOOP);
    });
 
-   it("completes SRP-6a handshake with ChaCha20-Poly1305 and encrypts subsequent communication", async () => {
+   it("advertises only runtime-supported AEAD ciphers in EC_TAG_CAN_AEAD", async () => {
       const { connection, peer } = await connectPeer(server);
 
-      const [authResult] = await Promise.all([
-         acceptModernSRPAuthentication(peer, PASSWORD_HASH, { cipherId: ec.ECAEADCipherId.CHACHA20_POLY1305 }),
-         connection.authenticateWithHash(PASSWORD_HASH),
-      ]);
+      const authPromise = connection.authenticateWithHash(PASSWORD_HASH);
+      const authReq = await peer.readPacket();
+      const canAead = authReq.find(ec.ECTagNames.EC_TAG_CAN_AEAD)?.bytesValue;
+      assert.ok(canAead);
+      assert.deepEqual(Array.from(canAead), ec.getSupportedAEADCiphers());
 
-      assert.equal(authResult.cipherId, ec.ECAEADCipherId.CHACHA20_POLY1305);
-      assert.equal(connection.isEncrypted, true);
-
-      // Verify encrypted roundtrip of an application request
-      const replyPromise = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
-      const clientPacket = await peer.readPacket();
-      assert.equal(clientPacket.opcode, ec.ECOpcode.EC_OP_NOOP);
-
-      peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
-      const reply = await replyPromise;
-      assert.equal(reply.opcode, ec.ECOpcode.EC_OP_NOOP);
+      peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_AUTH_FAIL).add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "stop")));
+      await expectRejection(authPromise, /stop/);
    });
+
+   it(
+      "completes SRP-6a handshake with ChaCha20-Poly1305 and encrypts subsequent communication",
+      { skip: !ec.isAEADCipherSupported(ec.ECAEADCipherId.CHACHA20_POLY1305) },
+      async () => {
+         const { connection, peer } = await connectPeer(server);
+
+         const [authResult] = await Promise.all([
+            acceptModernSRPAuthentication(peer, PASSWORD_HASH, { cipherId: ec.ECAEADCipherId.CHACHA20_POLY1305 }),
+            connection.authenticateWithHash(PASSWORD_HASH),
+         ]);
+
+         assert.equal(authResult.cipherId, ec.ECAEADCipherId.CHACHA20_POLY1305);
+         assert.equal(connection.isEncrypted, true);
+
+         // Verify encrypted roundtrip of an application request
+         const replyPromise = connection.request(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+         const clientPacket = await peer.readPacket();
+         assert.equal(clientPacket.opcode, ec.ECOpcode.EC_OP_NOOP);
+
+         peer.writePacket(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+         const reply = await replyPromise;
+         assert.equal(reply.opcode, ec.ECOpcode.EC_OP_NOOP);
+      },
+   );
 
    it("requireEncryption rejects legacy server when server only offers legacy MD5 salt", async () => {
       const { connection, peer } = await connectPeer(server);

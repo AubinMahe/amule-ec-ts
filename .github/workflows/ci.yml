@@ -39,3 +39,31 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: ./coverage/unit/codecov.json
+
+  test-bun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+      - run: bun install
+      - run: bun run build
+      - run: bun run test:bun
+      - name: Smoke-test npm tarball and standalone binary compilation under Bun
+        run: |
+          TMPDIR=$(mktemp -d)
+          bun pm pack --filename "$TMPDIR/amule-ec.tgz"
+          cd "$TMPDIR"
+          bun init -y
+          bun add "$TMPDIR/amule-ec.tgz"
+          cat <<'EOF' > app.ts
+          import * as ec from "amule-ec";
+          if (typeof ec.ECEngine.start !== "function") {
+            throw new Error("Expected ECEngine.start export");
+          }
+          console.log("amule-ec loaded under Bun:", Object.keys(ec).length, "exports");
+          EOF
+          bun run app.ts
+          bun build --compile app.ts --outfile app-bin
+          ./app-bin

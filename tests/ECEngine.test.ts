@@ -11,8 +11,13 @@ import {
 import { expectRejection, hexHash } from "./testUtils.js";
 
 describe("ECEngine.connection", () => {
-   it("throws before ECEngine.start() has ever completed", () => {
-      assert.throws(() => ec.ECEngine.connection, /ECEngine\.start\(\)/);
+   it("throws before ECEngine.start() has ever completed", async () => {
+      // Load a fresh ESM module instance so this test stays deterministic even under
+      // shared-process runners (such as `bun test`) where another test file may have
+      // already called ECEngine.start().
+      const freshUrl = new URL("../src/ECEngine.js?fresh=1", import.meta.url).href;
+      const { ECEngine: freshEngine } = (await import(freshUrl)) as { ECEngine: typeof ec.ECEngine };
+      assert.throws(() => freshEngine.connection, /ECEngine\.start\(\)/);
    });
 });
 

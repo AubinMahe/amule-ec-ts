@@ -7,6 +7,23 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
+## [4.7.0] - 2026-12-27
+
+### Added
+
+- Official Bun (`>=1.5`) compatibility via standard `node:*` built-in modules, using the same published `dist/` ESM artifact
+  (including `bun add amule-ec` and standalone binaries built with `bun build --compile`).
+- `ECAEADCipher`: exported `isAEADCipherSupported()` and `getSupportedAEADCiphers()` to query `node:crypto` cipher support at
+  runtime.
+- CI & scripts: added `test:bun` (`bun test dist-tests/tests/`) and a dedicated `test-bun` GitHub Actions job running the test
+  suite, `bun pm pack` tarball install, and `bun build --compile` smoke test.
+
+### Changed
+
+- `ECConnection`: dynamically advertise only runtime-supported AEAD ciphers in `EC_TAG_CAN_AEAD` (matching aMule's C++
+  `ECCrypt::SupportedCiphers()`) and verify that the server-selected cipher was actually offered. Node.js behavior is unchanged
+  (`[AES-128-GCM, ChaCha20-Poly1305]`), while Bun 1.5 advertises `[AES-128-GCM]` only.
+
 ## [4.6.0] - 2026-12-21
 
 ### Added

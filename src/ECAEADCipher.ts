@@ -6,6 +6,34 @@ export const enum ECAEADCipherId {
    CHACHA20_POLY1305 = 2,
 }
 
+const RUNTIME_CIPHERS = new Set(crypto.getCiphers().map((name) => name.toLowerCase()));
+
+/**
+ * Whether the current runtime's `node:crypto` implementation supports the given EC AEAD cipher.
+ */
+export function isAEADCipherSupported(cipherId: ECAEADCipherId): boolean {
+   if (cipherId === ECAEADCipherId.AES_128_GCM) {
+      return RUNTIME_CIPHERS.has("aes-128-gcm");
+   }
+   return RUNTIME_CIPHERS.has("chacha20-poly1305");
+}
+
+/**
+ * Returns the EC AEAD cipher ids supported by the current runtime, in preference order.
+ * AES-128-GCM is mandatory in the EC protocol; ChaCha20-Poly1305 is optional and omitted
+ * on runtimes whose `node:crypto` does not expose it (such as Bun 1.5).
+ */
+export function getSupportedAEADCiphers(): ECAEADCipherId[] {
+   const ciphers: ECAEADCipherId[] = [];
+   if (isAEADCipherSupported(ECAEADCipherId.AES_128_GCM)) {
+      ciphers.push(ECAEADCipherId.AES_128_GCM);
+   }
+   if (isAEADCipherSupported(ECAEADCipherId.CHACHA20_POLY1305)) {
+      ciphers.push(ECAEADCipherId.CHACHA20_POLY1305);
+   }
+   return ciphers;
+}
+
 const SPKI_X25519_HEADER = Buffer.from("302a300506032b656e032100", "hex");
 
 /**

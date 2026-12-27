@@ -50,11 +50,21 @@ describe("ECAEADCipher and session sealing", () => {
       return { clientSession, serverSession };
    }
 
+   it("reports runtime-supported AEAD ciphers with mandatory AES-128-GCM first", () => {
+      const supported = aead.getSupportedAEADCiphers();
+      assert.equal(aead.isAEADCipherSupported(aead.ECAEADCipherId.AES_128_GCM), true);
+      assert.equal(supported[0], aead.ECAEADCipherId.AES_128_GCM);
+      assert.equal(
+         supported.includes(aead.ECAEADCipherId.CHACHA20_POLY1305),
+         aead.isAEADCipherSupported(aead.ECAEADCipherId.CHACHA20_POLY1305),
+      );
+   });
+
    for (const cipher of [
       { name: "AES-128-GCM", id: aead.ECAEADCipherId.AES_128_GCM },
       { name: "ChaCha20-Poly1305", id: aead.ECAEADCipherId.CHACHA20_POLY1305 },
    ]) {
-      describe(cipher.name, () => {
+      describe(cipher.name, { skip: !aead.isAEADCipherSupported(cipher.id) }, () => {
          it("seals and unseals bodies symmetrically across client and server", () => {
             const { clientSession, serverSession } = setupSession(cipher.id);
             const plaintext = Buffer.from("Test aMule EC packet payload 12345");
