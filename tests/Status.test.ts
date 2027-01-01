@@ -452,4 +452,20 @@ describe("Status.kadBuddyStats", () => {
       await status.fetch();
       assert.equal(status.kadBuddyStats, undefined);
    });
+
+   it("leaves nattDirect undefined and defaults counters to 0n when EC_TAG_KAD_BUDDY has no children", async () => {
+      const fake = createFakeConnection();
+      const status = new ec.Status(fake.connection);
+
+      const stats = statsReply();
+      stats.add(new ec.ECCustomTag(ec.ECTagNames.EC_TAG_KAD_BUDDY, new Uint8Array()));
+      fake.queueReply(stats);
+      fake.queueReply(connStateReply(connStateTag({ bitmask: 0x14 })));
+      await status.fetch();
+
+      assert.equal(status.kadBuddyStats?.pending, 0n);
+      assert.equal(status.kadBuddyStats?.serving.requests, 0n);
+      assert.equal(status.kadBuddyStats?.own.searches, 0n);
+      assert.equal(status.kadBuddyStats?.nattDirect, undefined);
+   });
 });

@@ -411,10 +411,28 @@ describe("SharedFiles.setComment", () => {
       assert.equal(ratingTag?.intValue, BigInt(ec.FileRating.EXCELLENT));
    });
 
-   it("throws a generic error on any unexpected opcode", async () => {
+   it("throws the daemon's reason on EC_OP_FAILED (e.g. rating outside 0..5, #2998)", async () => {
+      const fake = createFakeConnection();
+      const sharedFiles = new ec.SharedFiles(fake.connection);
+      const failure = new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED);
+      failure.add(new ec.ECStringTag(ec.ECTagNames.EC_TAG_STRING, "Rating must be between 0 and 5."));
+      fake.queueReply(failure);
+
+      await expectRejection(sharedFiles.setComment(hexHash("a"), "x", 6 as ec.FileRating), /Rating must be between 0 and 5\./);
+   });
+
+   it("throws a fallback message on EC_OP_FAILED without EC_TAG_STRING", async () => {
       const fake = createFakeConnection();
       const sharedFiles = new ec.SharedFiles(fake.connection);
       fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_FAILED));
+
+      await expectRejection(sharedFiles.setComment(hexHash("a"), "x", ec.FileRating.NOT_RATED), /Failed to set comment/);
+   });
+
+   it("throws a generic error on any unexpected opcode", async () => {
+      const fake = createFakeConnection();
+      const sharedFiles = new ec.SharedFiles(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_STATS));
 
       await expectRejection(sharedFiles.setComment(hexHash("a"), "x", ec.FileRating.NOT_RATED), /EC_OP_NOOP/);
    });

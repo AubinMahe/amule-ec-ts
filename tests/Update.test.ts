@@ -383,6 +383,47 @@ describe("Update.fetch", () => {
       assert.equal(merged?.nextAskAt, 1_765_000_600n);
    });
 
+   it("decodes and merges upload queue timing and turn failure fields (#3061)", async () => {
+      const fake = createFakeConnection();
+      fake.connection.remoteCapabilities.partialUpdate = true;
+      const update = new ec.Update(fake.connection);
+
+      const firstReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
+      firstReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_CLIENT, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT, 88, [
+               new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT, 1_767_000_100n),
+               new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT, 1_767_000_500n),
+               new ec.ECUInt16Tag(ec.ECTagNames.EC_TAG_CLIENT_UPLOAD_TURN_FAILURES, 2),
+            ]),
+         ]),
+      );
+      fake.queueReply(firstReply);
+      await update.fetch();
+
+      const first = update.clients[0];
+      assert.equal(first?.uploadWaitStartedAt, 1_767_000_100n);
+      assert.equal(first?.lastUploadRequestAt, 1_767_000_500n);
+      assert.equal(first?.uploadTurnFailures, 2);
+
+      // Incremental update changing only uploadTurnFailures preserves timestamps.
+      const secondReply = new ec.ECPacket(ec.ECOpcode.EC_OP_SHARED_FILES);
+      secondReply.add(
+         new ec.ECCustomTag(ec.ECTagNames.EC_TAG_CLIENT, new Uint8Array(), [
+            new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT, 88, [
+               new ec.ECUInt16Tag(ec.ECTagNames.EC_TAG_CLIENT_UPLOAD_TURN_FAILURES, 3),
+            ]),
+         ]),
+      );
+      fake.queueReply(secondReply);
+      await update.fetch();
+
+      const merged = update.clients[0];
+      assert.equal(merged?.uploadWaitStartedAt, 1_767_000_100n);
+      assert.equal(merged?.lastUploadRequestAt, 1_767_000_500n);
+      assert.equal(merged?.uploadTurnFailures, 3);
+   });
+
    it("loops EC_OP_GET_UPDATE while EC_TAG_UPDATE_MORE is present and merges all pages (#2927)", async () => {
       const fake = createFakeConnection();
       fake.connection.remoteCapabilities.partialUpdate = true;

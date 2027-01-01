@@ -7,6 +7,25 @@ Beyond bug fixes, future changes are driven by the upstream [amule-org/amule](ht
 EC opcodes/tags or protocol behavior changes there are what this client tracks - see CONTRIBUTING.md for how such changes are
 verified against that source before being reflected here.
 
+## [4.8.0] - 2027-01-01
+
+### Added
+
+- `ECTagNames`: added `EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT` (`0x0639`), `EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT` (`0x063a`),
+  `EC_TAG_CLIENT_UPLOAD_TURN_FAILURES` (`0x063b`, aMule #3061), and `EC_TAG_SECURITY_KAD_NODE_PROTECTION` (`0x1c0e`, aMule #2987).
+- `Update` (`ClientUpdate`) & `Uploads` (`UploadClient`): decoded optional upload-queue timing and turn-failure fields
+  (`uploadWaitStartedAt`, `lastUploadRequestAt`, `uploadTurnFailures`, aMule #3061), including incremental merging in
+  `ClientUpdate.mergedWith()`.
+- `Preferences`: added `SecurityPrefs.kadNodeProtection` (`EC_TAG_SECURITY_KAD_NODE_PROTECTION`, aMule #2987) to `getSecurity()` and
+  `setSecurity()`.
+
+### Changed
+
+- `SharedFiles.setComment()`: surface the daemon's `EC_TAG_STRING` reason on `EC_OP_FAILED` (e.g. when a rating outside `0..5` is
+  rejected, aMule #2998) instead of throwing a generic unexpected-opcode error.
+- `Categories`: updated documentation and tests for the raised 2000-category limit (aMule #3051; `uint32` category indices from
+  #3034 were already encoded as `ECUInt32Tag`).
+
 ## [4.7.0] - 2026-12-27
 
 ### Added
