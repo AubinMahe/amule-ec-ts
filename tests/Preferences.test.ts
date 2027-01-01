@@ -408,6 +408,7 @@ function securityPrefsFixture(): ec.SecurityPrefs {
       obfuscationRequired: false,
       ipFilterParanoid: false,
       ipFilterSystem: false,
+      kadNodeProtection: true,
    };
 }
 
@@ -425,6 +426,7 @@ describe("Preferences.getSecurity", () => {
             new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_IPFILTER_LEVEL, 127),
             new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SECURITY_USE_SECIDENT, new Uint8Array()),
             new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SECURITY_OBFUSCATION_SUPPORTED, new Uint8Array()),
+            new ec.ECCustomTag(ec.ECTagNames.EC_TAG_SECURITY_KAD_NODE_PROTECTION, new Uint8Array()),
          ]),
       );
       fake.queueReply(reply);
@@ -459,6 +461,28 @@ describe("Preferences.setSecurity", () => {
       assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_IPFILTER_CLIENTS), undefined);
 
       assert.equal(section?.findChild(ec.ECTagNames.EC_TAG_IPFILTER_PARANOID), undefined);
+      assert.notEqual(section?.findChild(ec.ECTagNames.EC_TAG_SECURITY_KAD_NODE_PROTECTION), undefined);
+   });
+
+   it("omits EC_TAG_SECURITY_KAD_NODE_PROTECTION when kadNodeProtection is false or omitted (#2987)", async () => {
+      const fake = createFakeConnection();
+      const preferences = new ec.Preferences(fake.connection);
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+      fake.queueReply(new ec.ECPacket(ec.ECOpcode.EC_OP_NOOP));
+
+      const withoutKad: ec.SecurityPrefs = { ...securityPrefsFixture() };
+      delete withoutKad.kadNodeProtection;
+      await preferences.setSecurity({ ...securityPrefsFixture(), kadNodeProtection: false });
+      await preferences.setSecurity(withoutKad);
+
+      assert.equal(
+         fake.sent[0]?.find(ec.ECTagNames.EC_TAG_PREFS_SECURITY)?.findChild(ec.ECTagNames.EC_TAG_SECURITY_KAD_NODE_PROTECTION),
+         undefined,
+      );
+      assert.equal(
+         fake.sent[1]?.find(ec.ECTagNames.EC_TAG_PREFS_SECURITY)?.findChild(ec.ECTagNames.EC_TAG_SECURITY_KAD_NODE_PROTECTION),
+         undefined,
+      );
    });
 
    it("throws a generic error on any unexpected opcode", async () => {

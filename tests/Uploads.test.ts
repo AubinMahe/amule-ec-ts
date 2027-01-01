@@ -35,6 +35,9 @@ function uploadClientTag(fields: {
    modCapabilities?: number;
    userIp?: number;
    userPort?: number;
+   uploadWaitStartedAt?: bigint;
+   lastUploadRequestAt?: bigint;
+   uploadTurnFailures?: number;
 }): ec.ECTag {
    const children: ec.ECTag[] = [];
    if (fields.hash !== undefined) {
@@ -68,10 +71,29 @@ function uploadClientTag(fields: {
       children.push(new ec.ECUInt8Tag(ec.ECTagNames.EC_TAG_CLIENT_CONNECTED, fields.connected ? 1 : 0));
    }
    children.push(...addressChildren(fields));
+   children.push(...uploadQueueChildren(fields));
    if (fields.modCapabilities !== undefined) {
       children.push(new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT_MOD_CAPABILITIES, fields.modCapabilities));
    }
    return new ec.ECUInt32Tag(ec.ECTagNames.EC_TAG_CLIENT, fields.ecid, children);
+}
+
+function uploadQueueChildren(fields: {
+   uploadWaitStartedAt?: bigint;
+   lastUploadRequestAt?: bigint;
+   uploadTurnFailures?: number;
+}): ec.ECTag[] {
+   const children: ec.ECTag[] = [];
+   if (fields.uploadWaitStartedAt !== undefined) {
+      children.push(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT, fields.uploadWaitStartedAt));
+   }
+   if (fields.lastUploadRequestAt !== undefined) {
+      children.push(new ec.ECUInt64Tag(ec.ECTagNames.EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT, fields.lastUploadRequestAt));
+   }
+   if (fields.uploadTurnFailures !== undefined) {
+      children.push(new ec.ECUInt16Tag(ec.ECTagNames.EC_TAG_CLIENT_UPLOAD_TURN_FAILURES, fields.uploadTurnFailures));
+   }
+   return children;
 }
 
 describe("UploadClient", () => {
@@ -161,6 +183,27 @@ describe("UploadClient", () => {
       assert.equal(client.modCapabilities.ipv6, false);
       assert.equal(client.modCapabilities.buddyInfoPull, false);
       assert.equal(client.modCapabilities.natTraversalQuic, false);
+   });
+
+   it("reads upload queue timing and turn failure fields when present (#3061)", () => {
+      const client = new ec.UploadClient(
+         uploadClientTag({
+            ecid: 1,
+            uploadWaitStartedAt: 1_767_000_100n,
+            lastUploadRequestAt: 1_767_000_500n,
+            uploadTurnFailures: 4,
+         }),
+      );
+      assert.equal(client.uploadWaitStartedAt, 1_767_000_100n);
+      assert.equal(client.lastUploadRequestAt, 1_767_000_500n);
+      assert.equal(client.uploadTurnFailures, 4);
+   });
+
+   it("leaves upload queue timing and turn failure fields undefined when absent (older daemon)", () => {
+      const client = new ec.UploadClient(uploadClientTag({ ecid: 1 }));
+      assert.equal(client.uploadWaitStartedAt, undefined);
+      assert.equal(client.lastUploadRequestAt, undefined);
+      assert.equal(client.uploadTurnFailures, undefined);
    });
 
    describe("softwareText", () => {

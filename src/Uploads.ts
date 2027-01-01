@@ -163,6 +163,21 @@ export class UploadClient {
     * ClientModCapabilities's doc.
     */
    public readonly modCapabilities: ClientModCapabilities;
+   /**
+    * Unix timestamp (seconds) when a queued peer entered the upload queue, `0n`
+    * when not queued - `EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT`.
+    */
+   public readonly uploadWaitStartedAt: bigint | undefined;
+   /**
+    * Unix timestamp (seconds) of a queued peer's last upload request (re-ask), `0n`
+    * when none - `EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT`.
+    */
+   public readonly lastUploadRequestAt: bigint | undefined;
+   /**
+    * Failed connection or callback attempts on this peer's upload turns since its
+    * last re-ask - `EC_TAG_CLIENT_UPLOAD_TURN_FAILURES`.
+    */
+   public readonly uploadTurnFailures: number | undefined;
 
    public constructor(tag: ECTag) {
       const hashTag = tag.findChild(ECTagNames.EC_TAG_CLIENT_HASH);
@@ -182,6 +197,10 @@ export class UploadClient {
       this.friendSlot = (tag.childInt(ECTagNames.EC_TAG_CLIENT_FRIEND_SLOT) ?? 0n) !== 0n;
       this.connected = (tag.childInt(ECTagNames.EC_TAG_CLIENT_CONNECTED) ?? 0n) !== 0n;
       this.modCapabilities = parseClientModCapabilities(tag.childInt(ECTagNames.EC_TAG_CLIENT_MOD_CAPABILITIES) ?? 0n);
+      this.uploadWaitStartedAt = tag.childInt(ECTagNames.EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT);
+      this.lastUploadRequestAt = tag.childInt(ECTagNames.EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT);
+      const failures = tag.childInt(ECTagNames.EC_TAG_CLIENT_UPLOAD_TURN_FAILURES);
+      this.uploadTurnFailures = failures === undefined ? undefined : Number(failures);
    }
 
    /**

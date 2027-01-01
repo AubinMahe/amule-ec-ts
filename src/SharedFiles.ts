@@ -549,9 +549,9 @@ export class SharedFiles implements ECFetchable {
     * the request carries EC_TAG_KNOWNFILE (hash), EC_TAG_KNOWNFILE_COMMENT
     * (string) and EC_TAG_KNOWNFILE_RATING (uint8, see FileRating). Unlike
     * rename()/searchKadNotes(), the daemon looks this hash up in
-    * `sharedfiles` only - no downloadqueue/searchlist fallback. Always
-    * replies EC_OP_NOOP, silently no-op if the hash isn't a known shared
-    * file.
+    * `sharedfiles` only - no downloadqueue/searchlist fallback. Replies
+    * EC_OP_NOOP on success (or silently if the hash isn't a known shared
+    * file), or EC_OP_FAILED with EC_TAG_STRING if `rating` is outside 0..5.
     *
     * Readable back as `SharedFile.comment`/`.rating` - distinct from `SharedFile.comments`
     * (that's Kad NOTES + connected-source comments, see `FileComment`'s doc).
@@ -562,6 +562,11 @@ export class SharedFiles implements ECFetchable {
       request.add(new ECStringTag(ECTagNames.EC_TAG_KNOWNFILE_COMMENT, comment));
       request.add(new ECUInt8Tag(ECTagNames.EC_TAG_KNOWNFILE_RATING, rating));
       const reply = await this.connection.request(request);
+      if (reply.opcode === ECOpcode.EC_OP_FAILED) {
+         const reasonTag = reply.find(ECTagNames.EC_TAG_STRING);
+         const reason = reasonTag instanceof ECStringTag ? reasonTag.value : `Failed to set comment for ${hash}.`;
+         throw new Error(reason);
+      }
       if (reply.opcode !== ECOpcode.EC_OP_NOOP) {
          throw new Error(`Expected EC_OP_NOOP, received opcode 0x${reply.opcode.toString(16)}.`);
       }

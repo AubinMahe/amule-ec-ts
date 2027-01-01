@@ -316,6 +316,11 @@ export interface SecurityPrefs {
    obfuscationRequired: boolean;
    ipFilterParanoid: boolean;
    ipFilterSystem: boolean;
+   /**
+    * Protect Kad from nodes that keep changing their ID (CSafeKad) -
+    * EC_TAG_SECURITY_KAD_NODE_PROTECTION (presence-encoded).
+    */
+   kadNodeProtection?: boolean;
 }
 
 /**
@@ -917,6 +922,7 @@ export class Preferences {
          obfuscationRequired: has(ECTagNames.EC_TAG_SECURITY_OBFUSCATION_REQUIRED),
          ipFilterParanoid: has(ECTagNames.EC_TAG_IPFILTER_PARANOID),
          ipFilterSystem: has(ECTagNames.EC_TAG_IPFILTER_SYSTEM),
+         kadNodeProtection: has(ECTagNames.EC_TAG_SECURITY_KAD_NODE_PROTECTION),
       };
       debug("getSecurity: %o", prefs);
       return prefs;
@@ -942,6 +948,7 @@ export class Preferences {
          ...flag(ECTagNames.EC_TAG_SECURITY_OBFUSCATION_REQUIRED, prefs.obfuscationRequired),
          ...flag(ECTagNames.EC_TAG_IPFILTER_PARANOID, prefs.ipFilterParanoid),
          ...flag(ECTagNames.EC_TAG_IPFILTER_SYSTEM, prefs.ipFilterSystem),
+         ...flag(ECTagNames.EC_TAG_SECURITY_KAD_NODE_PROTECTION, prefs.kadNodeProtection ?? false),
       ]);
       await this.applySection(section);
       debug("setSecurity: applied");

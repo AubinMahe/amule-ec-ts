@@ -170,6 +170,21 @@ export class ClientUpdate {
     * `EC_TAG_CLIENT_NEXT_ASK_AT` (0x0636, aMule #2551).
     */
    public readonly nextAskAt: bigint | undefined;
+   /**
+    * Unix timestamp (seconds) when a queued peer entered the upload queue, `0n`
+    * when not queued - `EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT`.
+    */
+   public readonly uploadWaitStartedAt: bigint | undefined;
+   /**
+    * Unix timestamp (seconds) of a queued peer's last upload request (re-ask), `0n`
+    * when none - `EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT`.
+    */
+   public readonly lastUploadRequestAt: bigint | undefined;
+   /**
+    * Failed connection or callback attempts on this peer's upload turns since its
+    * last re-ask - `EC_TAG_CLIENT_UPLOAD_TURN_FAILURES`.
+    */
+   public readonly uploadTurnFailures: number | undefined;
 
    private constructor(fields: {
       ecid: bigint;
@@ -207,6 +222,9 @@ export class ClientUpdate {
       contactRoute: number | undefined;
       connectionRoute: number | undefined;
       nextAskAt: bigint | undefined;
+      uploadWaitStartedAt: bigint | undefined;
+      lastUploadRequestAt: bigint | undefined;
+      uploadTurnFailures: number | undefined;
    }) {
       this.ecid = fields.ecid;
       this.name = fields.name;
@@ -243,6 +261,9 @@ export class ClientUpdate {
       this.contactRoute = fields.contactRoute;
       this.connectionRoute = fields.connectionRoute;
       this.nextAskAt = fields.nextAskAt;
+      this.uploadWaitStartedAt = fields.uploadWaitStartedAt;
+      this.lastUploadRequestAt = fields.lastUploadRequestAt;
+      this.uploadTurnFailures = fields.uploadTurnFailures;
    }
 
    public static fromTag(tag: ECTag): ClientUpdate {
@@ -284,6 +305,9 @@ export class ClientUpdate {
          contactRoute: numberOrUndefined(tag.childInt(ECTagNames.EC_TAG_CLIENT_CONTACT_ROUTE)),
          connectionRoute: numberOrUndefined(tag.childInt(ECTagNames.EC_TAG_CLIENT_CONNECTION_ROUTE)),
          nextAskAt: tag.childInt(ECTagNames.EC_TAG_CLIENT_NEXT_ASK_AT),
+         uploadWaitStartedAt: tag.childInt(ECTagNames.EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT),
+         lastUploadRequestAt: tag.childInt(ECTagNames.EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT),
+         uploadTurnFailures: numberOrUndefined(tag.childInt(ECTagNames.EC_TAG_CLIENT_UPLOAD_TURN_FAILURES)),
       });
    }
 
@@ -328,6 +352,9 @@ export class ClientUpdate {
          contactRoute: update.contactRoute ?? this.contactRoute,
          connectionRoute: update.connectionRoute ?? this.connectionRoute,
          nextAskAt: update.nextAskAt ?? this.nextAskAt,
+         uploadWaitStartedAt: update.uploadWaitStartedAt ?? this.uploadWaitStartedAt,
+         lastUploadRequestAt: update.lastUploadRequestAt ?? this.lastUploadRequestAt,
+         uploadTurnFailures: update.uploadTurnFailures ?? this.uploadTurnFailures,
       });
    }
 }

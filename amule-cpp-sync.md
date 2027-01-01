@@ -42,6 +42,24 @@ three real gaps: `EC_TAG_KNOWNFILE_COMMENT`/`_RATING`, `EC_TAG_FRIEND_FRIENDSLOT
 comment was incorrect (confirmed live: setting a shared file's comment/rating via `SharedFiles.setComment()`, then reading the raw
 `EC_OP_GET_SHARED_FILES` reply, shows both tags present with the value just set) and has been corrected.
 
+## 2027-01-01
+
+Reviewed C++ `origin/master` (`946b85e38`, 207 commits ahead of the 2026-12-21 baseline `16a658a40`) via
+`scripts/amule-cpp-sync.mjs` and commit-by-commit diff inspection:
+
+- **0 new opcodes**, **4 new tags** added to `ECTagNames.ts` (full enum parity): `EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT` (`0x0639`),
+  `EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT` (`0x063A`), `EC_TAG_CLIENT_UPLOAD_TURN_FAILURES` (`0x063B`, aMule `#3061`), and
+  `EC_TAG_SECURITY_KAD_NODE_PROTECTION` (`0x1C0E`, aMule `#2987`).
+- **Implemented & unit-tested**:
+   - Decoded upload-queue timing and turn-failure fields (`uploadWaitStartedAt`, `lastUploadRequestAt`, `uploadTurnFailures`) on
+     both `ClientUpdate` (`Update.ts`, including `mergedWith()`) and `UploadClient` (`Uploads.ts`).
+   - Added `SecurityPrefs.kadNodeProtection` (`Preferences.ts`, `getSecurity()` / `setSecurity()`).
+   - Handled `EC_OP_FAILED` + `EC_TAG_STRING` in `SharedFiles.setComment()` for ratings rejected outside `0..5` (`#2998`).
+   - Updated `Categories.ts` doc & test for the 2000-category limit (`#3051`) and confirmed `uint32` category index encoding
+     (`#3034`); `#3059` (`MarkECChanged()` on category removal) is server-side transparent.
+- **No client change needed**: `#3009` (`ECSocket::OnInput()` last-packet fix), `#2984` (Python integration tests), and `#3159`
+  (`amulegui` A4AF source list fix; `EC_TAG_PARTFILE_A4AF_SOURCES` remains tracked in `TODO.md`).
+
 ## 2026-12-21
 
 Local C++ checkout pulled and rebuilt (`16a658a40`, 55 commits ahead of the 2026-12-16 baseline `109fe1b4b`). Automated diff via

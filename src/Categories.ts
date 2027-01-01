@@ -114,11 +114,10 @@ export class Categories {
     * category's index is assigned by the daemon and not returned on
     * success (see class doc) - only `title`/`path`/`comment`/`color`/`prio`
     * are meaningful here. Replies EC_OP_NOOP on success, EC_OP_FAILED with
-    * `EC_TAG_STRING` when rejected outright (e.g. the 99-category limit added
-    * in aMule #2766, `43c73ab14`, or a path outside allowed roots - nothing is
-    * created), or EC_OP_FAILED with `EC_TAG_CATEGORY` + `EC_TAG_CATEGORY_PATH`
-    * if `path` doesn't exist and can't be created (the category is still
-    * created with a fallback path).
+    * `EC_TAG_STRING` when rejected outright (e.g. the 2000-category limit or a
+    * path outside allowed roots - nothing is created), or EC_OP_FAILED with
+    * `EC_TAG_CATEGORY` + `EC_TAG_CATEGORY_PATH` if `path` doesn't exist and
+    * can't be created (the category is still created with a fallback path).
     */
    public async create(title: string, path: string, comment = "", color = 0, prio = 0): Promise<void> {
       const request = new ECPacket(ECOpcode.EC_OP_CREATE_CATEGORY);
